@@ -194,10 +194,13 @@ async def bump_bots():
 
 @router.get("/guilds/{guild_id}/channels")
 async def guild_channels(guild_id: str, _session: dict = Depends(require_panel_access)):
-    """Return text channels for a guild (engine cache, 60s TTL)."""
+    """Return text and announcement channels for a guild (engine cache, 60s TTL).
+
+    The page filters per picker: the bump channel takes text only, the timers
+    channel also takes an announcement channel (type 5)."""
     if not BOT_TOKEN:
         raise HTTPException(status_code=503, detail="Bot token not configured")
-    return await discord_cache.guild_text_channels(guild_id)
+    return await discord_cache.guild_channels(guild_id, types=(0, 5))
 
 
 @router.get("/guilds/{guild_id}/roles")

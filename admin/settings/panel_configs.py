@@ -305,7 +305,11 @@ SETUP_CONFIG = PanelNode(
             get_values=lambda gid: _get_channel(gid, "timers_channel"),
             set_values=lambda gid, vals: _set_channel(gid, vals, "timers_channel"),
             clear_values=lambda gid: _clear_channel(gid, "timers_channel"),
-            channel_types=[discord.ChannelType.text],
+            # Only the bot posts the countdown, so an announcement channel is
+            # offered too. The Bump Channel stays text only: members run the
+            # bump commands there. dashboard/routers/settings.py
+            # _CHANNEL_TYPES mirrors both.
+            channel_types=[discord.ChannelType.text, discord.ChannelType.news],
             min_values=1,
             max_values=1,
             # Countdown embed lifecycle: send the new embed (send + embed) and

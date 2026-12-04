@@ -3,6 +3,14 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-04 (announcement channels)
+
+### Changed
+- **The countdown can live in an Announcement channel.** Admins can now pick a server's
+  Announcement channel as the Timers Channel, in `/admin panel` and on the dashboard. Before,
+  that picker listed text channels only. The Bump Channel still takes a text channel only,
+  because that is where members run the bump commands.
+
 ## [Unreleased] - 2026-11-25 (The Bannerhall)
 
 ### Added

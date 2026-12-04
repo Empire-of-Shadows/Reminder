@@ -537,6 +537,7 @@ export default function SettingsPage() {
                         label="Bump channel"
                         value={settings.bump_channel || null}
                         channels={channels}
+                        filterType={0}
                         onChange={(v) => update("bump_channel", v ?? "")}
                         description="Where you run the bump commands. The bot watches only this channel."
                       />
@@ -630,6 +631,7 @@ export default function SettingsPage() {
                         label="Timers display channel"
                         value={settings.timers_channel || null}
                         channels={channels}
+                        channelTypes={[0, 5]}
                         onChange={(v) => update("timers_channel", v ?? "")}
                         description="Optional. Leave unset to post the countdown in the bump channel. To keep it out of your server, turn the countdown off above."
                       />

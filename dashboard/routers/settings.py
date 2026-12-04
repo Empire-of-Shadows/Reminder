@@ -53,9 +53,12 @@ _CHANNEL_LIST_UNREADABLE = (
     "Could not check that channel against this server's channel list. Try again in a moment."
 )
 
-#: Discord channel type the panel's Bump Channel and Timers Channel pickers offer
-#: (``channel_types=[discord.ChannelType.text]`` in admin/settings/panel_configs.py).
-_TEXT_CHANNEL_TYPE = 0
+#: Discord channel types the panel's pickers offer (each node's ``channel_types`` in
+#: admin/settings/panel_configs.py). The Bump Channel is text only (0): members run
+#: the bump commands there. The Timers Channel also takes an announcement channel
+#: (5): only the bot posts the countdown.
+_CHANNEL_TYPES = {"bump_channel": (0,), "timers_channel": (0, 5)}
+_CHANNEL_KIND = {(0,): "text channel", (0, 5): "text or announcement channel"}
 
 _CHANNEL_LABELS = {"bump_channel": "bump channel", "timers_channel": "timers channel"}
 
@@ -71,7 +74,7 @@ async def _validate_guild_ids(guild_id: int, before: GuildConfig, updates: dict)
     again". Until then an unreadable list let any id through, and the bot resolved
     the stored channel globally, so an admin of one server could point the bump or
     timers channel at another server's channel and have reminders posted there.
-    A channel of the wrong kind is refused too (the panel offers text channels only).
+    A channel of the wrong kind is refused too (the kinds each panel picker offers).
 
     Roles fail OPEN (owner decision 2026-09-14: only the channel list is a security
     boundary), and are checked against the server's FULL role list
@@ -94,10 +97,11 @@ async def _validate_guild_ids(guild_id: int, before: GuildConfig, updates: dict)
                     status_code=422,
                     detail=f"That {label} is not in this server. Pick one of this server's channels.",
                 )
-            if channel.get("type") != _TEXT_CHANNEL_TYPE:
+            if channel.get("type") not in _CHANNEL_TYPES[key]:
+                kind = _CHANNEL_KIND[_CHANNEL_TYPES[key]]
                 raise HTTPException(
                     status_code=422,
-                    detail=f"The {label} must be a text channel. Pick a text channel from the list.",
+                    detail=f"The {label} must be a {kind}. Pick a {kind} from the list.",
                 )
 
     new_bump_role = updates.get("bump_role")
