@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { WIKI_URL } from "../links";
 import { fetchPublicStats, signInUrl, type PublicStats } from "../api/client";
 
 function formatCount(n: number): string {
@@ -58,6 +59,14 @@ export default function LoginPage() {
             Read what this project is about
           </a>{" "}
           - six bots, one ecosystem, and why it is built that way.
+        </p>
+
+        <p className="muted" style={{ fontSize: "0.85rem" }}>
+          Want to know how it works?{" "}
+          <a href={WIKI_URL} target="_blank" rel="noopener noreferrer">
+            Read the Imperial Reminder guide on the wiki
+          </a>
+          .
         </p>
 
         <div className="login-divider">Explore the ecosystem</div>

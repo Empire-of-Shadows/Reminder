@@ -3,6 +3,13 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-04 (wiki links)
+
+### Added
+- **The dashboard now links to Imperial Reminder's guide on the wiki.** The sign-in page and
+  the footer of every dashboard page have a link to the wiki pages that explain what the bot
+  does and how to set it up.
+
 ## [Unreleased] - 2026-12-04 (announcement channels)
 
 ### Changed

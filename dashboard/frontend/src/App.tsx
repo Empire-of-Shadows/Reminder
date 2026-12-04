@@ -12,6 +12,7 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import PageSkeleton from "./components/PageSkeleton";
 import { AppFooter } from "./_engine/components/AppFooter";
+import { WIKI_URL } from "./links";
 
 /*
  * Login and the dashboard home are in the main bundle - they are where every
@@ -74,6 +75,7 @@ export default function App() {
             <a href="https://eosofficial.club" rel="noopener">
               Main Site
             </a>
+            <a href={WIKI_URL} target="_blank" rel="noopener noreferrer">Wiki</a>
           </>
         }
       />
