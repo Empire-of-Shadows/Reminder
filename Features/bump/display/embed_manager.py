@@ -91,7 +91,7 @@ class TimerEmbedManager(commands.Cog):
     def _resolve_timer_channel(config, fallback_channel_id: int) -> int:
         """Where the countdown embed belongs.
 
-        The panel offers a Timers Channel described as "Channel where the live
+        The panel offers a Timers Channel, once described as "Channel where the live
         countdown timer embed is shown. Defaults to the Bump Channel." Both the
         panel and the dashboard wrote it and nothing ever read it, so the embed
         always landed in the bump channel and the setting did nothing. Unset

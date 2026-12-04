@@ -246,12 +246,16 @@ SETUP_CONFIG = PanelNode(
         "The minimum configuration. A **Bump Channel** and **Bump Role** are "
         "required before reminders run."
     ),
+    # Picker settings open on this page, under the settings list.
+    inline_pickers=True,
     children={
         "bump_channel": PanelNode(
             key="bump_channel",
             label="Bump Channel",
             kind="channel_select",
-            description="Channel your bump bots post in - reminders are sent here.",
+            # BumpHandler.on_message / on_message_edit return unless the message is in
+            # config.bump_channel; _send_bump_reminder posts to the current bump_channel.
+            description="Only bumps posted here are tracked, and reminders are sent here.",
             get_values=lambda gid: _get_channel(gid, "bump_channel"),
             set_values=lambda gid, vals: _set_channel(gid, vals, "bump_channel"),
             clear_values=lambda gid: _clear_channel(gid, "bump_channel"),
@@ -285,7 +289,9 @@ SETUP_CONFIG = PanelNode(
             key="bump_role",
             label="Bump Role",
             kind="role_select",
-            description="Role mentioned when it's time to bump again.",
+            # _bump_role_validator above refuses @everyone, integration-managed and
+            # non-mentionable roles.
+            description="Must be mentionable. @everyone and integration-managed roles are refused.",
             get_values=_get_role,
             set_values=_set_role,
             clear_values=_clear_role,
@@ -298,10 +304,10 @@ SETUP_CONFIG = PanelNode(
             key="timers_channel",
             label="Timers Channel",
             kind="channel_select",
-            description=(
-                "Channel where the live countdown timer embed is shown. "
-                "Defaults to the Bump Channel."
-            ),
+            # embed_manager._resolve_timer_channel falls back to the bump channel while
+            # timers_channel is 0; _delayed_update runs _clear_stale_embeds, which deletes
+            # a countdown left in another channel, before it posts the next one.
+            description="Unset means the Bump Channel. After a move, the next countdown post deletes the old one.",
             get_values=lambda gid: _get_channel(gid, "timers_channel"),
             set_values=lambda gid, vals: _set_channel(gid, vals, "timers_channel"),
             clear_values=lambda gid: _clear_channel(gid, "timers_channel"),
@@ -346,7 +352,9 @@ def _build_cooldown_children() -> dict:
             key=f"cd_{bot_name}",
             label=_bot_label(bot_name),
             kind="option_select",
-            description=f"Reminder cooldown for {_bot_label(bot_name)}.",
+            # No note: the label names the bot, the Cooldowns menu says what this
+            # sets, and each option is the cooldown itself.
+            description="",
             options=options,
             get_values=lambda gid, b=bot_name: _get_delay(gid, b),
             set_values=lambda gid, vals, b=bot_name: _set_delay(gid, vals, b),
@@ -362,12 +370,16 @@ BOTS_CONFIG = PanelNode(
     kind="menu",
     category_group="feature",
     description="Choose which bump bots to track and tune each one's reminder cooldown.",
+    # Picker settings open on this page, under the settings list.
+    inline_pickers=True,
     children={
         "enabled_bots": PanelNode(
             key="enabled_bots",
             label="Enabled Bots",
             kind="option_select",
-            description="Pick which bump bots Imperial Reminder should watch.",
+            # BumpHandler._send_bump_reminder re-reads enabled_bots when a reminder is
+            # due and returns without sending for a bot that is no longer ticked.
+            description="A reminder already counting down is skipped if its bot is unticked when it comes due.",
             options=[(b, _bot_label(b)) for b in SUPPORTED_BOTS],
             get_values=_get_enabled_bots,
             set_values=_set_enabled_bots,
@@ -378,7 +390,11 @@ BOTS_CONFIG = PanelNode(
             key="cooldowns",
             label="Cooldowns",
             kind="menu",
-            description="Per-bot reminder cooldowns.",
+            # handle_bump_success reads the delay once, at bump time, and nothing
+            # reschedules a running timer when it changes.
+            description="Per-bot reminder cooldowns. A change applies from that bot's next bump.",
+            # Picker settings open on this page, under the settings list.
+            inline_pickers=True,
             children=_build_cooldown_children(),
         ),
     },
@@ -395,6 +411,8 @@ MESSAGES_CONFIG = PanelNode(
     kind="menu",
     category_group="feature",
     description="Customize reminder text and the live timer embed.",
+    # Picker settings open on this page, under the settings list.
+    inline_pickers=True,
     children={
         "custom_message": PanelNode(
             key="custom_message",
@@ -421,7 +439,9 @@ MESSAGES_CONFIG = PanelNode(
             key="timers_message",
             label="Show Timer Embed",
             kind="option_select",
-            description="Whether to display the live countdown timer embed.",
+            # embed_manager._delayed_update returns before deleting or posting anything
+            # while timers_message is off, so a countdown already posted is left as is.
+            description="Off stops posting the countdown. One already posted is left in place.",
             options=[("on", "On (Default)"), ("off", "Off")],
             get_values=_get_timers_message,
             set_values=_set_timers_message,

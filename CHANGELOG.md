@@ -3,6 +3,27 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-04 (admin panel choices on the same page)
+
+### Changed
+- **Setting choices open on the same page in `/admin panel`.** Inside a section such as Core
+  Setup, Bump Bots or Messages, when an admin picks a setting such as a channel, a role or an
+  on/off choice, its choices now appear right under the settings list on that page, instead of
+  on a separate screen with a Back button. Picking another setting swaps in its choices, and the
+  list shows the new value as soon as it is saved. Cooldowns, inside Bump Bots, works the same
+  way for each bot. Panel Access Roles, at the top of the panel, still opens its own screen, and
+  Custom Reminder Message still opens a box to type in.
+- **Shorter notes on those choices.** The note under a channel, role or other choice now
+  appears only when it tells admins something the name does not, such as which roles the Bump
+  Role refuses or what happens to the countdown when the Timers Channel moves.
+
+### Fixed
+- **The admin panel responds to a click straight away.** Moving between pages or going back in
+  `/admin panel` is now answered the moment you click, and the page updates right after.
+  Opening a section from the top of the panel no longer waits for the bot to tidy up the
+  panel's other messages first. This stops the occasional "This interaction failed" message
+  when the bot was slow to finish.
+
 ## [Unreleased] - 2026-12-04 (wiki links)
 
 ### Added
