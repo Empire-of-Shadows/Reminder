@@ -7,8 +7,9 @@ sentinel, fail-open on loader errors). This seam keeps the pre-migration public 
 ``check_or_notify`` / ``invalidate``) and the discord-facing notify embed, which the
 engine deliberately does not carry.
 
-Requirement: a bump channel AND a bump role must be configured
-(``require_all("bump_channel", "bump_role")``).
+Requirement: a bump channel must be configured (``require_all("bump_channel")``).
+The bump role is optional (owner ruling 2026-12-04): without one, reminders still
+run and are posted without a ping.
 """
 
 from typing import Optional
@@ -22,7 +23,7 @@ logger = get_logger("setup_gatekeeper")
 
 
 class SetupGatekeeper:
-    """Guards bot functionality behind a minimum setup requirement (Bump Channel & Role)."""
+    """Guards bot functionality behind a minimum setup requirement (a Bump Channel)."""
 
     def __init__(self):
         self._gate: Optional[SetupGate] = None
@@ -35,7 +36,7 @@ class SetupGatekeeper:
 
         self._gate = SetupGate(
             _load,
-            require_all("bump_channel", "bump_role"),
+            require_all("bump_channel"),
             max_size=200,
             ttl=120,
         )
@@ -68,7 +69,10 @@ class SetupGatekeeper:
             what="bump reminders",
             path="Core Setup",
             viewer=interaction.user if isinstance(interaction.user, discord.Member) else None,
-            detail="Reminders stay off until a **Bump Channel** and **Bump Role** are set.",
+            detail=(
+                "Reminders stay off until a **Bump Channel** is set. A **Bump Role** "
+                "is optional: set one if the reminder should ping it."
+            ),
             title="Setup Required",
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)

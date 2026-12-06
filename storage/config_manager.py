@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -134,6 +135,17 @@ class GuildConfig:
             updated_at=data.get("updated_at"),
         )
 
+class ConfigReadError(RuntimeError):
+    """A guild's settings could not be read from the database (``get_config(strict=True)``)."""
+
+
+# Longest a strict read may take before it counts as failed. Shorter than the 10 s
+# timeout of the reminder callback that reads at fire time (BumpHandler
+# .schedule_reminder), so a hung database takes that callback's retry path instead of
+# timing the callback out until its timer gives up (inspection 2026-12-05).
+STRICT_READ_TIMEOUT = 5.0
+
+
 class GuildConfigManager:
     """Typed wrapper over the engine GuildConfigStore.
 
@@ -166,21 +178,54 @@ class GuildConfigManager:
             logger.error(f"Failed to initialize GuildConfigManager: {e}", exc_info=True)
             raise
 
-    async def get_config(self, guild_id: int, use_cache: bool = True) -> GuildConfig:
-        """Get the configuration for a guild (default config if unconfigured)."""
+    async def get_config(self, guild_id: int, use_cache: bool = True, *, strict: bool = False) -> GuildConfig:
+        """Get the configuration for a guild (default config if unconfigured).
+
+        By default a database error is logged and a DEFAULT config comes back (no
+        enabled bots, no bump channel, no bump times), which is fine for display.
+        Anything that cancels, sends, clears or redraws on the result must pass
+        ``strict=True``: a database error then raises ``ConfigReadError`` instead,
+        because a default config read as the server's real settings looks like
+        "every bot switched off" and would cancel every running reminder (found
+        2026-12-04). A server with no stored document still gets the default.
+
+        A strict read is bounded by ``STRICT_READ_TIMEOUT``: a database that hangs
+        raises ``ConfigReadError`` like one that refuses, inside the reminder
+        callback's own timeout, so the caller's retry path runs (2026-12-05).
+
+        A document that was read but cannot be turned into a ``GuildConfig`` is NOT
+        a read error, strict or not: retrying would fail the same way forever. It is
+        logged once per read as an ERROR naming the guild (never the document) and
+        the server is treated as unconfigured, as it was before strict reads.
+        """
         if not self._initialized:
             await self.initialize()
 
         try:
-            doc = await self._store.get_doc(guild_id, use_cache=use_cache)
-            if doc:
-                config = GuildConfig.from_dict(doc)
+            if strict:
+                doc = await asyncio.wait_for(
+                    self._store.get_doc(guild_id, use_cache=use_cache), timeout=STRICT_READ_TIMEOUT
+                )
             else:
-                config = GuildConfig(guild_id=int(guild_id))
-                logger.debug(f"Using default config for unconfigured guild {guild_id}")
+                doc = await self._store.get_doc(guild_id, use_cache=use_cache)
         except Exception as e:
+            if strict:
+                raise ConfigReadError(f"settings of guild {guild_id} could not be read") from e
             logger.error(f"Error fetching config for guild {guild_id}: {e}", exc_info=True)
             return GuildConfig(guild_id=int(guild_id))
+
+        if doc:
+            try:
+                config = GuildConfig.from_dict(doc)
+            except Exception as e:
+                logger.error(
+                    f"Stored settings of guild {guild_id} are unusable ({type(e).__name__}); "
+                    f"treating the server as not set up"
+                )
+                return GuildConfig(guild_id=int(guild_id))
+        else:
+            config = GuildConfig(guild_id=int(guild_id))
+            logger.debug(f"Using default config for unconfigured guild {guild_id}")
 
         self._last_read[int(guild_id)] = config
         return config

@@ -293,8 +293,9 @@ def build_features(
 
     "needs_setup" is the state this rail exists for: switched on, looks alive,
     and missing the one value it cannot run without. A bump reminder that
-    watches a channel it was never given, or pings a role that was never
-    picked, reports itself perfectly healthy while doing nothing at all.
+    watches a channel it was never given reports itself perfectly healthy while
+    doing nothing at all. (A missing reminder role is not such a gap: the role is
+    optional and the reminder is posted without a ping.)
     """
     enabled_bots = [str(b) for b in (config.enabled_bots or [])]
     features: list[dict] = []
@@ -315,8 +316,10 @@ def build_features(
                      "detail": detail, "settings_key": "bumps"})
 
     # -- Reminder pings ------------------------------------------------------
+    # The role is optional (owner ruling 2026-12-04): without one the reminder is
+    # still posted, just without a ping, so it is "off" rather than a setup gap.
     if not config.bump_role:
-        state, detail = "needs_setup", "No reminder role set"
+        state, detail = "off", "No role set - reminders are posted without a ping"
     elif not enabled_bots:
         state, detail = "off", "Nothing to remind about yet"
     else:

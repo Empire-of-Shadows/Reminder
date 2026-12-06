@@ -33,7 +33,9 @@ class GuildLifecycleManager(commands.Cog):
             # timestamps; rebuild its timers now instead of at the next restart.
             startup = self.bot.get_cog("StartUp")
             if startup is not None:
-                await startup.process_guild(guild)
+                # Through StartUp's tracked task: one rebuild per server, cancelled
+                # at shutdown even while it retries an unreadable database.
+                await startup.start_guild(guild)
 
         except Exception as e:
             logger.error(f"Error on_guild_join for {guild.name}: {e}", exc_info=True)

@@ -50,11 +50,21 @@ def build_cache() -> CacheBackend:
 
 
 # -- Change-stream coherency (ENGINE CONTRACT: WATCHED_COLLECTIONS) -------------
-# Empty = TTL-only coherency (no replica set required). The dashboard is an external
-# writer to ``settings_guild_data``, but its writes are surgical dotted $set and the
-# bot reads guild config with a short 30s cache TTL (see storage/config_manager.py),
-# matching the pre-migration staleness bound without requiring change streams.
-WATCHED_COLLECTIONS: List[str] = []
+# Registry keys of the collections another process writes and this one reads through a
+# cache. The bot and the dashboard both run this storage package, so both watch:
+#   settings_guild_data  guild settings plus the bump timestamps. GuildConfigManager reads
+#                        them through the engine GuildConfigStore (30 s TTL), so the engine
+#                        cache drop is all it takes: the next get_config() reads the saved
+#                        settings. Its peek() memo is display-only and documented as
+#                        possibly stale; it refreshes on the next get_config().
+# What stays on its own clock: running reminders are matched to new settings by the
+# BumpHandler settings sweep (every 60 s), so a dashboard change moves a pending reminder
+# within about a minute rather than at once. The bot's own writes here (a bump's timestamp,
+# the reminded marker, the countdown message id) are a few per server per bump cycle, so
+# the echo of each costs one extra settings read, nothing more. Change streams need a
+# replica set. Without one (or without the changeStream privilege) the engine logs one
+# warning, keeps retrying in the background, and settings refresh on their 30 s TTL.
+WATCHED_COLLECTIONS: List[str] = ["settings_guild_data"]
 
 
 # -- Audit hook (ENGINE CONTRACT: audit_storage_event) - OPTIONAL ---------------

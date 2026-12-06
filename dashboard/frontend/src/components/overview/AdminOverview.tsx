@@ -170,9 +170,10 @@ function SetupHealth({ guildId, setup }: { guildId: string; setup: SetupOverview
     );
   }
 
+  // The reminder role is optional (a reminder without one is posted unpinged), so
+  // only the channel and the bot list can be missing.
   const missing =
     (setup.bump_channel ? 0 : 1) +
-    (setup.bump_role ? 0 : 1) +
     (setup.enabled_bots.length ? 0 : 1);
 
   return (
@@ -206,7 +207,7 @@ function SetupHealth({ guildId, setup }: { guildId: string; setup: SetupOverview
       <Rule />
       <div>
         <KeyValue k="Bump channel" v={setLabel(setup.bump_channel)} />
-        <KeyValue k="Reminder role" v={setLabel(setup.bump_role)} />
+        <KeyValue k="Reminder role" v={setup.bump_role ? "Set" : "None - no ping"} />
         <KeyValue
           k="Timers channel"
           v={setup.timers_channel ? "Set" : setup.bump_channel ? "Bump channel" : "Not set"}

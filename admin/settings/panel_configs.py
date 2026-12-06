@@ -27,12 +27,15 @@ from ..views.panel_engine import PanelNode
 from ..views.base import with_support_line
 from ..actions.features import panel_roles_pair
 from storage.config_manager import get_guild_config_manager
+from storage.log import get_logger
 from storage.sub_systems.bump_config import (
     BOT_DISPLAY_NAMES,
     BUMP_BOTS,
     BUMP_BOTS_CHOICES,
     SUPPORTED_BOTS,
 )
+
+logger = get_logger("panel_configs")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -186,6 +189,27 @@ async def _set_delay(guild_id: int, values: list, bot_name: str) -> bool:
     return await cm.set_value(guild_id, f"bot_delay.{bot_name}", int(values[0]))
 
 
+async def _reconcile_after_save(interaction, guild_id: int, bot_names=None) -> None:
+    """Bring running reminders and the countdown in line with what was just saved.
+
+    Post-save hook for Enabled Bots and each cooldown. ``BumpHandler.reconcile`` is
+    the one place that decides when a reminder is due (the stored bump time plus
+    the cooldown saved now, the time the countdown embed shows): a changed cooldown
+    moves the reminder already counting down, an unticked bot loses its pending
+    reminder, and a ticked one with a cooldown still running gets one. The panel
+    runs in the bot process, so this reaches the live timers. A failure here never
+    undoes the save; the reminder still re-checks the settings when it fires.
+    """
+    client = getattr(interaction, "client", None)
+    handler = client.get_cog("BumpHandler") if client is not None else None
+    if handler is None:
+        return
+    try:
+        await handler.reconcile(guild_id, bot_names)
+    except Exception:
+        logger.exception(f"[{guild_id}] Could not reconcile reminders after a panel save")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Messages accessors
 # ─────────────────────────────────────────────────────────────────────────────
@@ -225,10 +249,14 @@ async def _set_timers_message(guild_id: int, values: list) -> bool:
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def _main_locked_children(guild_id: int) -> set[str]:
-    """Lock Bump Bots / Messages until a bump channel and role are set."""
+    """Lock Bump Bots / Messages until a bump channel is set.
+
+    The Bump Role is optional (owner ruling 2026-12-04): reminders run without
+    one and are posted with no ping, so it unlocks nothing.
+    """
     cm = await get_guild_config_manager()
     config = await cm.get_config(guild_id)
-    if not (config.bump_channel and config.bump_role):
+    if not config.bump_channel:
         return {"bots", "messages"}
     return set()
 
@@ -243,8 +271,8 @@ SETUP_CONFIG = PanelNode(
     kind="menu",
     category_group="main",
     description=(
-        "The minimum configuration. A **Bump Channel** and **Bump Role** are "
-        "required before reminders run."
+        "A **Bump Channel** is required before reminders run. The **Bump Role** "
+        "is optional."
     ),
     # Picker settings open on this page, under the settings list.
     inline_pickers=True,
@@ -290,8 +318,12 @@ SETUP_CONFIG = PanelNode(
             label="Bump Role",
             kind="role_select",
             # _bump_role_validator above refuses @everyone, integration-managed and
-            # non-mentionable roles.
-            description="Must be mentionable. @everyone and integration-managed roles are refused.",
+            # non-mentionable roles. Optional (owner ruling 2026-12-04): Clear removes
+            # it and reminders are then posted without a ping.
+            description=(
+                "Optional (no role = no ping). Must be mentionable; @everyone and "
+                "integration roles are refused."
+            ),
             get_values=_get_role,
             set_values=_set_role,
             clear_values=_clear_role,
@@ -342,11 +374,61 @@ def _bot_label(bot_name: str) -> str:
     return BOT_DISPLAY_NAMES.get(bot_name, bot_name.capitalize())
 
 
+def _cooldown_choices(bot_name: str) -> dict:
+    return BUMP_BOTS_CHOICES.get(
+        bot_name, {f"{BUMP_BOTS[bot_name] // 60} Minutes": BUMP_BOTS[bot_name]}
+    )
+
+
+# Bots whose listing site offers one cooldown only. A picker with a single option
+# changes nothing, so these are shown as read-only text on the Cooldowns page
+# instead (owner ruling 2026-12-04); their stored value is never written here.
+_FIXED_COOLDOWN_BOTS = [b for b in SUPPORTED_BOTS if len(_cooldown_choices(b)) <= 1]
+
+
+def _duration_text(seconds) -> str:
+    """7200 -> "2 hours", 3600 -> "1 hour", 5400 -> "90 minutes"."""
+    seconds = int(seconds or 0)
+    if seconds and seconds % 3600 == 0:
+        hours = seconds // 3600
+        return f"{hours} hour" if hours == 1 else f"{hours} hours"
+    minutes = seconds // 60
+    return f"{minutes} minute" if minutes == 1 else f"{minutes} minutes"
+
+
+_COOLDOWNS_INTRO = (
+    "Per-bot reminder cooldowns. A change also moves the reminder already counting "
+    "down for that bot, and the countdown embed."
+)
+
+
+def _cooldowns_text(delays: dict) -> str:
+    fixed = ", ".join(
+        f"{_bot_label(b)} {_duration_text(delays.get(b, BUMP_BOTS[b]))}"
+        for b in _FIXED_COOLDOWN_BOTS
+    )
+    if not fixed:
+        return _COOLDOWNS_INTRO
+    return f"{_COOLDOWNS_INTRO}\n\n**Set by the listing site, nothing to choose:** {fixed}."
+
+
+async def _cooldowns_description(guild) -> str:
+    """The Cooldowns page text, with each fixed bot's cooldown as this server stores it."""
+    cm = await get_guild_config_manager()
+    config = await cm.get_config(guild.id)
+    return _cooldowns_text(config.bot_delay or {})
+
+
 def _build_cooldown_children() -> dict:
-    """Build one option_select node per supported bot for the Cooldowns submenu."""
+    """One option_select node per bot that offers a choice, for the Cooldowns submenu.
+
+    Bots with a single cooldown get no picker (see _FIXED_COOLDOWN_BOTS).
+    """
     children: dict[str, PanelNode] = {}
     for bot_name in SUPPORTED_BOTS:
-        choices = BUMP_BOTS_CHOICES.get(bot_name, {f"{BUMP_BOTS[bot_name] // 60} Minutes": BUMP_BOTS[bot_name]})
+        if bot_name in _FIXED_COOLDOWN_BOTS:
+            continue
+        choices = _cooldown_choices(bot_name)
         options = [(str(secs), label) for label, secs in choices.items()]
         children[f"cd_{bot_name}"] = PanelNode(
             key=f"cd_{bot_name}",
@@ -358,6 +440,7 @@ def _build_cooldown_children() -> dict:
             options=options,
             get_values=lambda gid, b=bot_name: _get_delay(gid, b),
             set_values=lambda gid, vals, b=bot_name: _set_delay(gid, vals, b),
+            post_save_hook=lambda i, gid, vals, b=bot_name: _reconcile_after_save(i, gid, [b]),
             min_values=1,
             max_values=1,
         )
@@ -377,12 +460,14 @@ BOTS_CONFIG = PanelNode(
             key="enabled_bots",
             label="Enabled Bots",
             kind="option_select",
-            # BumpHandler._send_bump_reminder re-reads enabled_bots when a reminder is
-            # due and returns without sending for a bot that is no longer ticked.
-            description="A reminder already counting down is skipped if its bot is unticked when it comes due.",
+            # _reconcile_after_save -> BumpHandler.reconcile cancels the pending reminder
+            # of an unticked bot and starts one for a ticked bot whose cooldown is still
+            # running; _send_bump_reminder also re-reads enabled_bots when it comes due.
+            description="Unticking cancels that bot's reminder; ticking it back restarts one if its cooldown still runs.",
             options=[(b, _bot_label(b)) for b in SUPPORTED_BOTS],
             get_values=_get_enabled_bots,
             set_values=_set_enabled_bots,
+            post_save_hook=lambda i, gid, vals: _reconcile_after_save(i, gid),
             min_values=0,
             max_values=len(SUPPORTED_BOTS),
         ),
@@ -390,9 +475,11 @@ BOTS_CONFIG = PanelNode(
             key="cooldowns",
             label="Cooldowns",
             kind="menu",
-            # handle_bump_success reads the delay once, at bump time, and nothing
-            # reschedules a running timer when it changes.
-            description="Per-bot reminder cooldowns. A change applies from that bot's next bump.",
+            # Each picker's post_save_hook reconciles that bot's running reminder and
+            # the countdown (BumpHandler.reconcile). The fixed cooldowns are read-only
+            # text, drawn live from this server's stored values.
+            description=_cooldowns_text({}),
+            async_description=_cooldowns_description,
             # Picker settings open on this page, under the settings list.
             inline_pickers=True,
             children=_build_cooldown_children(),
@@ -486,8 +573,8 @@ MAIN_PANEL = PanelNode(
     description=PANEL_DESCRIPTION,
     locked_children=_main_locked_children,
     lock_reason=(
-        "Finish **Core Setup** first - set a **Bump Channel** and **Bump Role**, "
-        "then this section unlocks."
+        "Finish **Core Setup** first - set a **Bump Channel**, then this section "
+        "unlocks."
     ),
     children={
         # ── Main Configurations ───────────────────────────────────────

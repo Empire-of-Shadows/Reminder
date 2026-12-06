@@ -24,6 +24,18 @@ class TimerMeta:
     callback_timeout: Optional[float] = 15.0  # seconds, None = no timeout
 
 
+@dataclass(frozen=True)
+class Rearm:
+    """Returned by a timer callback that found it ran too early.
+
+    The timer then waits ``delay`` more seconds and runs the callback again, as the
+    same timer: same id, still listed, still cancellable, and its remaining time
+    follows the new end. A callback cannot do this itself - cancelling or replacing
+    its own timer from inside the callback would cancel the callback too.
+    """
+    delay: float
+
+
 class TimerHandler:
     def __init__(self, bot):
         self.bot = bot
@@ -116,37 +128,52 @@ class TimerHandler:
                     # Use a single sleep; end time recorded with monotonic prevents drift for remaining queries
                     await asyncio.sleep(scheduled_delay)
 
-                    attempt = 0
                     while True:
-                        try:
-                            meta.attempts = attempt + 1
-                            if meta.callback_timeout is not None:
-                                await asyncio.wait_for(callback(*args, **kwargs), timeout=meta.callback_timeout)
-                            else:
-                                await callback(*args, **kwargs)
-                            logger.info(f"Timer completed: {timer_id}")
-                            break  # success
-                        except asyncio.TimeoutError:
-                            logger.warning(f"Timer callback timed out: {timer_id}")
-                            exc = "timeout"
-                        except asyncio.CancelledError:
-                            logger.info(f"Timer cancelled during callback: {timer_id}")
-                            raise
-                        except Exception as es:
-                            logger.error(f"Error in timer callback {timer_id}: {es}", exc_info=True)
-                            exc = es
+                        rearm = None
+                        attempt = 0
+                        while True:
+                            try:
+                                meta.attempts = attempt + 1
+                                if meta.callback_timeout is not None:
+                                    result = await asyncio.wait_for(callback(*args, **kwargs), timeout=meta.callback_timeout)
+                                else:
+                                    result = await callback(*args, **kwargs)
+                                if isinstance(result, Rearm):
+                                    rearm = result
+                                logger.info(f"Timer completed: {timer_id}")
+                                break  # success
+                            except asyncio.TimeoutError:
+                                logger.warning(f"Timer callback timed out: {timer_id}")
+                                exc = "timeout"
+                            except asyncio.CancelledError:
+                                logger.info(f"Timer cancelled during callback: {timer_id}")
+                                raise
+                            except Exception as es:
+                                logger.error(f"Error in timer callback {timer_id}: {es}", exc_info=True)
+                                exc = es
 
-                        attempt += 1
-                        if attempt > meta.max_retries:
-                            logger.error(f"Timer {timer_id} exhausted retries ({meta.max_retries}); giving up.")
+                            attempt += 1
+                            if attempt > meta.max_retries:
+                                logger.error(f"Timer {timer_id} exhausted retries ({meta.max_retries}); giving up.")
+                                break
+
+                            backoff_delay = meta.backoff * (2 ** (attempt - 1))
+                            # Optional jitter on retries: reuse jitter parameter to randomize the backoff slightly
+                            if meta.jitter > 0:
+                                backoff_delay += random.uniform(0, min(1.0, meta.jitter))
+                            logger.info(f"Retrying timer callback {timer_id} in {backoff_delay:.2f}s (attempt {attempt}/{meta.max_retries})")
+                            await asyncio.sleep(backoff_delay)
+
+                        if rearm is None:
                             break
-
-                        backoff_delay = meta.backoff * (2 ** (attempt - 1))
-                        # Optional jitter on retries: reuse jitter parameter to randomize the backoff slightly
-                        if meta.jitter > 0:
-                            backoff_delay += random.uniform(0, min(1.0, meta.jitter))
-                        logger.info(f"Retrying timer callback {timer_id} in {backoff_delay:.2f}s (attempt {attempt}/{meta.max_retries})")
-                        await asyncio.sleep(backoff_delay)
+                        # The callback ran early (see Rearm): wait out the rest as the
+                        # same timer, so its remaining time and cancellation stay true.
+                        rearm_delay = max(0.0, float(rearm.delay))
+                        meta.end_mono = time.monotonic() + rearm_delay
+                        if self.active_timers.get(timer_id) is me:
+                            self.timer_ends[timer_id] = meta.end_mono
+                        logger.info(f"Timer re-armed: {timer_id} for {rearm_delay:.2f} seconds")
+                        await asyncio.sleep(rearm_delay)
 
                 except asyncio.CancelledError:
                     logger.info(f"Timer cancelled: {timer_id}")

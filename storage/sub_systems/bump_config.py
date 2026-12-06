@@ -69,18 +69,43 @@ BUMPIT_SUCCESS_KEYWORD = "bump successful!"
 Bump4You = "server bumped successfully"
 WEBUMP_SUCCESS = "server successfully bumped"
 
-SUCCESS_KEYWORDS = (
+# What a successful bump says, per bump bot (keys match BUMP_BOTS). A message from bot X is
+# only tested against X's phrases, as whole words, and never when negated ("not", "never",
+# "isn't" just before it): Features/bump/detection/success_match.py. Sender identity stays
+# the gate - a phrase alone never counts. Until 2026-12-04 one shared list was matched as a
+# substring against every bot, so "successful bump" also matched "unsuccessful bump" and one
+# bot's wording could match another bot's unrelated message.
+#
+# The fallback for every bot whose real success wording is not confirmed yet: the old
+# shared list (the phrases the bot accepted until 2026-12-04) minus the two that are
+# another bot's own wording.
+_GENERIC_SUCCESS_PHRASES = (
     "bump done",
     "bump successful",
     "bumped successfully",
     "bump carried out",
     "server successfully bumped",
     "successful bump",
-    "boop success",
+)
+
+SUCCESS_PHRASES = {
+    # Confirmed by the owner from real messages (2026-12-04).
+    "disboard": ("bump done",),             # "Bump done!"
+    "unfocused": ("boop success",),         # GuildFinder: "Boop Success!"
     # The Bannerhall's public answer to a /bump that worked ("**Bumped on the Bannerhall**").
     # Its too-soon and other answers are private, so they never reach this bot.
-    "bumped on the bannerhall",
-)
+    "bannerhall": ("bumped on the bannerhall",),
+    # Not yet confirmed against a real message: the wording recorded in this file's
+    # constants above comes first, then every phrase of the old shared list except the
+    # two that name another bot's own wording ("boop success", "bumped on the
+    # bannerhall"), so a wrong guess never silently stops their reminders. Narrow each
+    # one to its own phrase once a real success message confirms it.
+    "bumpit": ("bump successful",) + _GENERIC_SUCCESS_PHRASES,        # BUMPIT_SUCCESS_KEYWORD
+    "bump4you": ("bumped successfully",) + _GENERIC_SUCCESS_PHRASES,  # Bump4You ("server bumped successfully")
+    "webump": ("server successfully bumped",) + _GENERIC_SUCCESS_PHRASES,  # WEBUMP_SUCCESS
+    # Real wording unknown: the same generic fallback.
+    "onebump": _GENERIC_SUCCESS_PHRASES,
+}
 
 # Default cooldown timers (bot_name -> seconds)
 BUMP_BOTS = {

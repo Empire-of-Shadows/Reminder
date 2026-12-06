@@ -137,7 +137,7 @@ export interface PublicBotCount {
 export interface PublicStats {
   servers: number;
   bots_tracked: number;
-  /** Servers with a bump channel, a role to ping AND at least one bot chosen.
+  /** Servers with a bump channel AND at least one bot chosen (the role is optional).
    *  Optional so a cached older payload from before this field still renders. */
   servers_ready?: number;
   per_bot?: PublicBotCount[];

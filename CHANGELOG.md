@@ -3,6 +3,78 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-05 (dashboard changes apply right away)
+
+### Changed
+- **Dashboard changes apply right away.** Settings saved on the dashboard now reach the bot
+  the moment they are saved, and a change to a cooldown or to which bump bots are tracked
+  moves or cancels a reminder that is already counting down within a couple of seconds,
+  instead of up to a minute and a half later. This works once the bot's database runs as a
+  replica set; until then the old timing still applies.
+
+### Fixed
+- **The Status link in the dashboard's apps menu works.** It used to be called Health and
+  pointed at an address that does not exist; it is now Status and opens eosofficial.club/status.
+- **Names with symbols show correctly in admin messages.** A server owner, role, channel or
+  category name with characters like `*` or `_` no longer turns the rest of an admin panel
+  message or setup notice bold or italic.
+
+## [Unreleased] - 2026-12-04 (optional bump role, sharper bump detection, cooldowns that agree)
+
+### Changed
+- **The Bump Role is now optional.** A server only needs a Bump Channel. Without a role,
+  bumps are still tracked and the reminder is still posted when the cooldown ends, it just
+  does not ping anyone. The Bump Bots and Messages sections unlock as soon as the Bump Channel
+  is set, the role can be cleared in `/admin panel` (Clear) or on the dashboard (choose
+  "-- not set --"), and the dashboard no longer reports a server without a role as unfinished.
+- **Bump detection reads each listing bot's own words.** A message now counts as a bump only
+  when it is that bot's own success line, as whole words: "Bump done!" from Disboard,
+  "Boop Success!" from GuildFinder, "Bumped on the Bannerhall" from The Bannerhall. Messages
+  like "unsuccessful bump" or "not bumped successfully" no longer start a timer, and Disboard,
+  GuildFinder and The Bannerhall no longer count another bot's wording. BumpIt, Bump4You,
+  WeBump and OneBump still accept every success line the bot understood before, so their
+  reminders keep working while their exact wording is confirmed. A heading such as "No
+  Cooldown" above "Bump done!", or "Not a drill - Bump done!", is still read as a bump.
+- **Cooldowns only offer a choice where there is one.** In `/admin panel` under Bump Bots >
+  Cooldowns, only OneBump and GuildFinder have a picker. BumpIt, Bump4You, Disboard, WeBump and
+  The Bannerhall have one fixed cooldown each, now shown as plain text on that page. Nothing
+  about your saved cooldowns changes.
+
+### Fixed
+- **Changing a cooldown now moves the reminder already counting down.** Before, the countdown
+  showed the new time while the reminder still came at the old one, until the next bump. A
+  change in `/admin panel` now moves the running reminder and redraws the countdown straight
+  away, and a reminder never arrives before the cooldown saved now has run out (a reminder
+  that would come early waits for the rest).
+- **Switching a bump bot off or on in `/admin panel` takes effect at once.** Unticking a bot
+  cancels its reminder; ticking it back restarts the reminder if its cooldown is still running.
+  A reminder whose time came while its bot was switched off is not sent late, whether the bot
+  is switched back on in `/admin panel`, on the dashboard, or the bot restarts in between.
+- **Dashboard changes reach the reminder already counting down.** Shorten a cooldown or switch
+  a bump bot off on the dashboard and, within about a minute and a half, the running reminder
+  moves to the new time or is cancelled, and the countdown is redrawn to match. Before, a
+  shorter cooldown still pinged at the old, later time, and a switched-off bot stayed on the
+  countdown, until the next bump or restart. Switching a bot off and back on again before its
+  reminder is due keeps the reminder: it comes at the time the cooldown saved now gives. If
+  it is switched back on after that time, no late reminder is sent. The same goes for the Bump
+  Channel: clear it and set one again before the reminder is due, and the reminder still
+  comes, in the new channel.
+- **A short database hiccup no longer loses reminders.** Before, if the bot could not read a
+  server's settings for a moment, it treated every bump bot as switched off and could cancel
+  the reminders already counting down for good, skip a server's reminders after a restart, or
+  post a second countdown. Now it leaves everything as it is and tries again a little later,
+  also when the database stops answering instead of refusing, so a reminder due during the
+  outage still goes out once it is back.
+- **One server's reminder going out no longer holds up another server's settings change.** A
+  cooldown or bump bot change saved in the few seconds while ANOTHER server's reminder for the
+  same bump bot was being sent could be skipped. It now always applies.
+- **Reminders survive a restart in servers without a Bump Role.** Before, a server with a Bump
+  Channel but no role lost its pending reminders whenever the bot restarted.
+- **The countdown is up to date after a restart.** The bot now refreshes each server's
+  countdown message when it starts, so the "Ready to Bump" list is right without waiting for
+  the next bump. It updates the message already there instead of posting a new one, so a
+  restart does not add anything to your channel.
+
 ## [Unreleased] - 2026-12-04 (admin panel choices on the same page)
 
 ### Changed
@@ -21,8 +93,15 @@ For the technical, commit-level history, see git.
 - **The admin panel responds to a click straight away.** Moving between pages or going back in
   `/admin panel` is now answered the moment you click, and the page updates right after.
   Opening a section from the top of the panel no longer waits for the bot to tidy up the
-  panel's other messages first. This stops the occasional "This interaction failed" message
+  panel's other messages first. This removes the main cause of the occasional "This interaction failed" message
   when the bot was slow to finish.
+- **Bumping right as the cooldown ends no longer loses your next reminder.** If someone bumped
+  in the few seconds before the reminder went out, the bot still sent "time to bump again"
+  straight after the bump and then stayed silent when that new bump's cooldown ended. The new bump now
+  replaces the old reminder, so you hear from the bot when the next cooldown is really over.
+- **Pinning a bump message no longer restarts the timer.** Pinning an old "Bump done" message
+  (or hiding its embed) used to count as a fresh bump, so the countdown showed a cooldown that
+  was not running and a reminder arrived later for a bump nobody made. Only real bumps count now.
 
 ## [Unreleased] - 2026-12-04 (wiki links)
 

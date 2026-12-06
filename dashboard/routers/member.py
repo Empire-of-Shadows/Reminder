@@ -198,8 +198,8 @@ async def my_bump_view(guild_id: int, session: dict = Depends(require_guild_memb
     Nothing manager-only leaves here, per this module's rule: bot display names,
     booleans and unix timestamps only - no channel id, no role id, no message
     text, no admin role list. ``configured`` is a bare yes/no about whether the
-    server has a bump channel and a role at all, which the bump channel itself
-    already tells anyone who looks.
+    server has a bump channel at all, which the bump channel itself already tells
+    anyone who looks.
 
     The three fields are independently honest. ``holds_bump_role`` is null when
     the roles lookup did not resolve; ``timers`` is null when the timings could
@@ -208,10 +208,11 @@ async def my_bump_view(guild_id: int, session: dict = Depends(require_guild_memb
     gcm = await get_guild_config_manager(db_manager)
     config = await gcm.get_config(guild_id)
 
-    # Both of the things the reminder cannot run without. Either one missing and
-    # there are no countdowns for anybody, which is a different sentence from
-    # "you are not on the bump crew".
-    configured = bool(config.bump_channel) and bool(config.bump_role)
+    # The one thing the reminder cannot run without. Missing it, there are no
+    # countdowns for anybody, which is a different sentence from "you are not on
+    # the bump crew". The role is optional (owner ruling 2026-12-04): without it the
+    # countdowns still run in the bump channel, they just ping nobody.
+    configured = bool(config.bump_channel)
 
     # The timings come out of the config document already in hand, so unlike the
     # role check they need no second network call. The guard is for a malformed

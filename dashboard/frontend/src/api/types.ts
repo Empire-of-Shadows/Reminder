@@ -235,7 +235,7 @@ export interface MyBumpView {
   /** null means the timings could not be computed. Render as unknown, never as
    *  "no bots are tracked". An empty list is a real answer: none are. */
   timers: MyBumpTimer[] | null;
-  /** Whether this server has both a bump channel and a reminder role set. */
+  /** Whether this server has a bump channel set (the reminder role is optional). */
   configured: boolean;
   /** false when a custom message leaves out {bump_role}, so reminders ping nobody. */
   pings_on: boolean;

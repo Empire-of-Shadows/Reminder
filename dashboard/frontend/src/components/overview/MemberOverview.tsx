@@ -171,10 +171,12 @@ function WillYouBePinged({
       <span className="ov-chip">Not your role</span>
     ) : reminder.status === "pings_off" ? (
       <span className="ov-chip">Pings turned off</span>
+    ) : reminder.status === "no_role" ? (
+      // The role is optional: a server without one is set up, its reminders just
+      // ping nobody, so this is not a warning.
+      <span className="ov-chip">No role chosen</span>
     ) : (
-      <span className="ov-chip ov-chip--warn">
-        {reminder.status === "no_role" ? "No role chosen" : "Could not confirm"}
-      </span>
+      <span className="ov-chip ov-chip--warn">Could not confirm</span>
     );
 
   return (
@@ -189,7 +191,7 @@ function WillYouBePinged({
             : reminder.status === "pings_off"
               ? "You hold this server's reminder role, but its reminder message does not mention the role, so nobody is pinged."
             : reminder.status === "no_role"
-              ? "No reminder role has been chosen in this server yet, so the bot has nobody to ping when a bump is due."
+              ? "This server's reminders do not ping a role, so nobody is mentioned when a bump is due. The reminder is still posted in the bump channel."
               : "We could not confirm your roles in this server just now, so we will not guess. Reload the page to try again."}
       </p>
 

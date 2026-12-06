@@ -9,9 +9,20 @@ from storage.sub_systems.bump_config import BOT_DISPLAY_NAMES
 
 logger = get_logger("TimerEmbedManager")
 
+# The pending redraw task is named for what it will do, so a later request can tell
+# whether it is replacing a repost.
+_IN_PLACE_TASK = "countdown-edit-in-place"
+_REPOST_TASK = "countdown-repost"
+
 
 class TimerEmbedManager(commands.Cog):
-    """Manages the persistent timer embed that shows bump cooldown status."""
+    """Manages the persistent timer embed that shows bump cooldown status.
+
+    Exactly one instance, owned by BumpHandler (``BumpHandler.embed_manager``). This
+    module has no ``setup()``, so the cog loader leaves it alone (until 2026-12-04 it
+    also loaded a second, unused instance as its own cog, whose debounce map and lock
+    nothing ever touched).
+    """
 
     def __init__(self, bot):
         self.bot = bot
@@ -70,17 +81,35 @@ class TimerEmbedManager(commands.Cog):
         channel_id: int,
         role_id: int,
         active_timers: List[Tuple[str, int]],
-        expired_timers: List[str]
+        expired_timers: List[str],
+        *,
+        in_place: bool = False,
     ):
+        """Redraw the countdown after the 10 second debounce.
+
+        By default the old message is deleted and a new one posted, so the countdown
+        sits under the bump that changed it. ``in_place`` (the boot redraw) edits the
+        message already there instead: a restart changes nothing a member did, so it
+        should not repost into every server. It falls back to a repost when the old
+        message is gone or cannot be edited.
+        """
         try:
             async with self._update_lock:
-                if guild_id in self._pending_updates:
-                    self._pending_updates[guild_id].cancel()
+                pending = self._pending_updates.get(guild_id)
+                if pending is not None:
+                    # A repost still waiting (a bump just happened) must stay a repost:
+                    # an in-place redraw replacing it would leave the countdown above
+                    # the bump.
+                    if not pending.done() and pending.get_name() != _IN_PLACE_TASK:
+                        in_place = False
+                    pending.cancel()
 
                 task = asyncio.create_task(
                     self._delayed_update(
-                        guild_id, channel_id, role_id, active_timers, expired_timers
-                    )
+                        guild_id, channel_id, role_id, active_timers, expired_timers,
+                        in_place=in_place,
+                    ),
+                    name=_IN_PLACE_TASK if in_place else _REPOST_TASK,
                 )
                 self._pending_updates[guild_id] = task
 
@@ -145,13 +174,17 @@ class TimerEmbedManager(commands.Cog):
         channel_id: int,
         role_id: int,
         active_timers: List[Tuple[str, int]],
-        expired_timers: List[str]
+        expired_timers: List[str],
+        *,
+        in_place: bool = False,
     ):
         try:
             await asyncio.sleep(10)
 
-            # Check if timers should be displayed
-            config = await self.bot.guild_config_manager.get_config(guild_id)
+            # Check if timers should be displayed. Read strictly: a default config from
+            # a failed read has no record of the posted countdown, so this would post a
+            # second one and lose track of the first. A failed read skips this redraw.
+            config = await self.bot.guild_config_manager.get_config(guild_id, strict=True)
             if not config.timers_message:
                 logger.debug(f"[{guild_id}] Timer messages disabled, skipping update")
                 return
@@ -173,6 +206,21 @@ class TimerEmbedManager(commands.Cog):
 
             # Delete old timer message if it exists
             existing_msg_id = config.extra_data.get(f"timer_message_{channel_id}")
+
+            if existing_msg_id and in_place:
+                # The boot redraw: same message, new contents, nothing reposted.
+                try:
+                    message = await channel.fetch_message(int(existing_msg_id))
+                    await message.edit(embed=embed)
+                    logger.info(f"[{guild_id}] Updated timer embed message {existing_msg_id} in place")
+                    return
+                except (discord.NotFound, ValueError, TypeError):
+                    # Gone or unreadable id: nothing to delete, post a fresh one.
+                    logger.debug(f"[{guild_id}] Timer message {existing_msg_id} is gone; posting a new one")
+                    existing_msg_id = None
+                except discord.HTTPException as e:
+                    # Could not edit it (permissions, Discord error): repost as before.
+                    logger.warning(f"[{guild_id}] Could not edit the timer message in place ({e}); reposting")
 
             if existing_msg_id:
                 try:
@@ -209,8 +257,3 @@ class TimerEmbedManager(commands.Cog):
             async with self._update_lock:
                 if self._pending_updates.get(guild_id) is asyncio.current_task():
                     self._pending_updates.pop(guild_id, None)
-
-
-async def setup(bot):
-    logger.info("Setting up TimerEmbedManager Cog...")
-    await bot.add_cog(TimerEmbedManager(bot))

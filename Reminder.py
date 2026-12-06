@@ -10,7 +10,9 @@ Unified startup sequence (mirrors Ecom / TheHost / TheCodex):
     5. start_services(): bot.start raced against shutdown_event
     6. on_ready (idempotent via _init_done):
        Database Attachment → Cog Loading → Command Sync → Status Setup → Timer Reschedule → Background Tasks
-    7. shutdown_handler(): status push → health → background tasks (cancel + await) → bot → DB
+       (the reminder settings sweep, then the idle rotation)
+    7. shutdown_handler(): status push → health → background tasks (cancel + await: settings sweep,
+       timers, batch sends, idle) → bot → DB
 """
 
 import asyncio
@@ -21,13 +23,15 @@ import sys
 import time
 from pathlib import Path
 
-# Load env from docker/.env if it exists, otherwise use standard load_dotenv
+# Load env from docker/.env if it exists, otherwise the bot's own fallback files
+# (load_project_env never looks above the bot folder, unlike a bare load_dotenv()).
 from dotenv import load_dotenv
+from utils.env import load_project_env
 _env_dir = Path(__file__).parent / "docker"
 if (_env_dir / ".env").exists():
     load_dotenv(_env_dir / ".env")
 else:
-    load_dotenv()
+    load_project_env()
 # Dev override: docker/.env.local (gitignored) wins when present.
 load_dotenv(_env_dir / ".env.local", override=True)
 
@@ -128,7 +132,7 @@ async def on_ready():
         async with startup_phase("Timer Reschedule"):
             startup_cog = bot.get_cog("StartUp")
             if startup_cog:
-                await startup_cog.reschedule_all_guilds()
+                await startup_cog.reschedule_all_guilds(redraw=True)
             else:
                 logger.warning("⚠️ StartUp cog not found; timers were not rescheduled")
     except Exception as e:
@@ -136,6 +140,17 @@ async def on_ready():
 
     try:
         async with startup_phase("Background Tasks"):
+            # The settings sweep starts only now, after the reschedule above has
+            # rebuilt the timers it checks. Once only: on_ready returns early on a
+            # reconnect, and a second start returns the running task.
+            try:
+                bump_cog = bot.get_cog("BumpHandler")
+                if bump_cog is not None:
+                    bump_cog.start_reconcile_sweep()
+                else:
+                    logger.warning("⚠️ BumpHandler cog not found; the reminder settings sweep was not started")
+            except Exception as e:
+                logger.error(f"❌ Error starting the reminder settings sweep: {e}", exc_info=True)
             idle = getattr(bot, "idle_manager", None)
             if idle is not None:
                 idle.start_status_rotation()
@@ -183,6 +198,27 @@ async def shutdown_handler():
     # Cancel reminder timers and any pending 10s batch sends, collecting the
     # cancelled tasks so we can await them before closing connections.
     cancelled_tasks = []
+    # The settings sweep goes first, so it can never arm a timer after the timers
+    # below were collected.
+    try:
+        bump_cog = bot.get_cog("BumpHandler")
+        if bump_cog is not None:
+            sweep = bump_cog.cancel_reconcile_sweep()
+            if sweep is not None:
+                cancelled_tasks.append(sweep)
+    except Exception as e:
+        logger.error(f"❌ Error stopping the reminder settings sweep: {e}")
+
+    # Server rebuilds from boot, a reconnect or a rejoin, which may still be retrying
+    # an unreadable database: also before the timers are collected, since a rebuild
+    # arms timers.
+    try:
+        startup_cog = bot.get_cog("StartUp")
+        if startup_cog is not None:
+            cancelled_tasks.extend(startup_cog.cancel_guild_tasks())
+    except Exception as e:
+        logger.error(f"Error stopping the server reminder rebuilds: {e}")
+
     try:
         timer_handler = getattr(bot, "timer_handler", None)
         if timer_handler is not None:

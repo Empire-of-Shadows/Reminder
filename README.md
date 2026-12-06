@@ -61,7 +61,7 @@ Turn each site on or off, and pick its cooldown, per server.
   replaces itself instead of stacking up.
 - **Your wording.** Write your own reminder text with `{bump_role}` and `{bots}` placeholders.
 - **Pings are locked down.** The bot cannot mention anyone by default. Each reminder allows
-  exactly one mention: your bump role.
+  exactly one mention: your bump role. With no bump role set, it mentions nobody.
 - **It tells you when something is off.** A real bump in a server that has not finished setup,
   or from a site you have not switched on, gets a short notice (at most once a day) instead of
   silence. Deleted channels and roles are cleared from the settings automatically.
@@ -83,9 +83,11 @@ Everything else happens automatically in your bump channel.
 ## Getting started
 
 1. [Add Imperial Reminder to your server](https://discord.com/oauth2/authorize?client_id=1374835282284777513).
-2. Run `/admin panel` and open **Core Setup**: set the bump channel, the bump role to ping, and
-   optionally a timers channel for the live countdown. The bump role must be mentionable.
-3. Open **Bump Bots**: switch on the sites you use and pick their cooldowns.
+2. Run `/admin panel` and open **Core Setup**: set the bump channel, and optionally the bump role
+   to ping and a timers channel for the live countdown. The bump role must be mentionable;
+   without one, reminders are posted without a ping.
+3. Open **Bump Bots**: switch on the sites you use, and pick the shorter cooldown OneBump or
+   GuildFinder offer if you want it.
 4. Optionally open **Messages** to write your own reminder text or hide the countdown.
 5. Bump once by hand so the bot sees a success message and starts its first timer.
 

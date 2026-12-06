@@ -83,7 +83,7 @@ const RAIL_GROUPS: { name: string; items: RailItem[] }[] = [
         label: "Bumping",
         title: "Bumping",
         blurb:
-          "The channel you bump in, and the role the bot pings when it is time to bump again. Without both of these there is nothing to watch and nobody to tell.",
+          "The channel you bump in, and optionally a role the bot pings when it is time to bump again. Without the channel there is nothing to watch. Without a role the reminder is still posted, just without a ping.",
         saveLabel: "Save bumping",
         search: ["Bump channel", "Reminder role", "Role to ping", "Where you bump"],
       },
@@ -236,8 +236,8 @@ interface Badge {
 function railBadge(slug: Slug, d: GuildSettings, bots: BumpBot[]): Badge {
   switch (slug) {
     case "bumps":
-      if (!d.bump_channel) return { text: "Set up", tone: "warn" };
-      return d.bump_role ? { text: "On", tone: "ok" } : { text: "Set up", tone: "warn" };
+      // The role is optional: a channel alone is a working setup.
+      return d.bump_channel ? { text: "On", tone: "ok" } : { text: "Set up", tone: "warn" };
     case "bots": {
       const count = (d.enabled_bots ?? []).length;
       return count > 0 ? { text: String(count), tone: "ok" } : { text: "Set up", tone: "warn" };
@@ -542,11 +542,11 @@ export default function SettingsPage() {
                         description="Where you run the bump commands. The bot watches only this channel."
                       />
                       <RoleField
-                        label="Reminder role to ping"
+                        label="Reminder role to ping (optional)"
                         value={settings.bump_role || null}
                         roles={roles}
                         onChange={(v) => update("bump_role", v ?? "")}
-                        description="The only role the reminder is ever allowed to mention."
+                        description="The only role the reminder is ever allowed to mention. Choose -- not set -- to post reminders without a ping."
                       />
                     </FRow>
                   </Fieldset>

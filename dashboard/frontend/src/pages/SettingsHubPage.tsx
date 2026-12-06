@@ -232,7 +232,7 @@ function SettingsActionPanel({
       )}
       {guild.bot_in_guild && !guild.has_config && (
         <p className="guild-invite-hint" style={{ marginTop: 0 }}>
-          Not set up yet - open settings to pick a bump channel and reminder role.
+          Not set up yet - open settings to pick a bump channel.
         </p>
       )}
     </>

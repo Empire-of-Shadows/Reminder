@@ -107,7 +107,10 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
   if (slug === "bumps") {
     const rows: [string, string][] = [
       ["Bump channel", channelName(channels, draft.bump_channel || "")],
-      ["Reminder role", roleName(roles, draft.bump_role || "")],
+      [
+        "Reminder role",
+        draft.bump_role ? roleName(roles, draft.bump_role) : "None - reminders post without a ping",
+      ],
       ["Bots tracked", String((draft.enabled_bots ?? []).length)],
     ];
     if (bumps) {

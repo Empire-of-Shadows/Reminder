@@ -26,8 +26,9 @@ async def public_stats() -> dict:
     Counts only - no server names, ids or settings values leave this function.
     ``servers_ready`` and ``per_bot`` are aggregates over the same documents the
     other two numbers come from, so nothing here is estimated or invented: a
-    server is "ready" when it has the three things the reminder cannot run
-    without (a bump channel, a role to ping, and at least one bot to watch).
+    server is "ready" when it has the two things the reminder cannot run
+    without (a bump channel and at least one bot to watch). The role to ping is
+    optional (owner ruling 2026-12-04): without it the reminder is posted unpinged.
     """
     coll = db_manager.get_collection_manager(_CONFIG_COLLECTION)
 
@@ -35,7 +36,7 @@ async def public_stats() -> dict:
 
     # Sum of enabled bots across every guild = total bump bots being tracked.
     docs = await coll.find_many(
-        {}, projection={"enabled_bots": 1, "bump_channel": 1, "bump_role": 1}
+        {}, projection={"enabled_bots": 1, "bump_channel": 1}
     )
     bots_tracked = 0
     servers_ready = 0
@@ -46,7 +47,7 @@ async def public_stats() -> dict:
         for key in enabled:
             if key in per_bot:
                 per_bot[key] += 1
-        if enabled and doc.get("bump_channel") and doc.get("bump_role"):
+        if enabled and doc.get("bump_channel"):
             servers_ready += 1
 
     return {
@@ -85,7 +86,8 @@ def guild_bump_stats(config: GuildConfig) -> dict:
             "status": status,
         })
 
-    config_complete = bool(config.bump_channel) and bool(config.bump_role)
+    # The Bump Channel is the only required setting; the role is optional.
+    config_complete = bool(config.bump_channel)
 
     return {
         "guild_id": str(config.guild_id),

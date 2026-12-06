@@ -249,7 +249,7 @@ export default function OverviewPage() {
             >
               <p className="ov-body">
                 Imperial Reminder is not in <strong>{guild.name}</strong> yet. Add it, then
-                come back here to set the bump channel and reminder role.
+                come back here to set the bump channel (and, if you want pings, a reminder role).
               </p>
               {inviteUrl && (
                 <div className="admin-actions">
