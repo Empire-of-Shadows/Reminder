@@ -6,6 +6,9 @@ For the technical, commit-level history, see git.
 ## [Unreleased] - 2026-12-06 (privacy controls in Discord)
 
 ### Added
+- **The server selector stays on screen across pages.** The server picker now remains visible
+  on every per-server overview and settings page and keeps you on the same section when you
+  switch servers, replacing the old `← Servers` back button.
 - **View and redact your records from `/privacy`.** Run `/privacy` in any server to see what
   Imperial Reminder stores, check how many settings-change records name your account, and
   strip your name and ID from them for this server or all servers (confirmed by typing

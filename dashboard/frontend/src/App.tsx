@@ -12,6 +12,8 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import PageSkeleton from "./components/PageSkeleton";
 import { AppFooter } from "./_engine/components/AppFooter";
+import { GuildProvider } from "./_engine/components/overview/GuildContext";
+import { api } from "./api/client";
 import { WIKI_URL } from "./links";
 
 /*
@@ -32,9 +34,17 @@ const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const PrivacyPolicyPage = lazy(() => import("./pages/PrivacyPolicyPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
 
+const fetchReminderGuilds = () => api.guilds();
+
 export default function App() {
+  const { pathname } = useLocation();
+  const isPublic = pathname === "/login" || pathname === "/privacy" || pathname === "/terms";
   return (
-    <>
+    <GuildProvider
+      botName="Imperial Reminder"
+      fetchGuilds={fetchReminderGuilds}
+      enabled={!isPublic}
+    >
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -79,7 +89,7 @@ export default function App() {
           </>
         }
       />
-    </>
+    </GuildProvider>
   );
 }
 
