@@ -3,6 +3,14 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-06 (privacy controls in Discord)
+
+### Added
+- **View and redact your records from `/privacy`.** Run `/privacy` in any server to see what
+  Imperial Reminder stores, check how many settings-change records name your account, and
+  strip your name and ID from them for this server or all servers (confirmed by typing
+  `DELETE`).
+
 ## [Unreleased] - 2026-12-05 (dashboard changes apply right away)
 
 ### Changed
