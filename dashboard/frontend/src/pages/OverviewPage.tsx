@@ -189,12 +189,6 @@ export default function OverviewPage() {
       <AppHeader user={user} />
 
       <div className="page">
-        <GuildNav
-          guildId={guildId}
-          panelRole={guild?.panel_role}
-          setupRequired={guild?.setup_required}
-        />
-
         <section className="dash-hero">
           <div className="dash-hero__orb" />
           <img className="dash-hero__sigil" src="/brand/bot-avatar.svg" alt="" />
@@ -211,6 +205,12 @@ export default function OverviewPage() {
             </p>
           </div>
         </section>
+
+        <GuildNav
+          guildId={guildId}
+          panelRole={guild?.panel_role}
+          setupRequired={guild?.setup_required}
+        />
 
         {error && (
           <div className="alert danger" role="alert" style={{ marginTop: 16 }}>
