@@ -23,6 +23,37 @@ const COMPONENT_LABELS: Record<string, string> = {
   "eos:privacy:toggle": "Privacy panel: toggle",
 };
 
+const FEATURE_GROUP_LABELS: Record<string, string> = {
+  bumps: "Bump Reminders",
+  admin: "Admin Panel",
+  privacy: "Privacy",
+  help: "Help",
+};
+
+const FEATURE_METRIC_LABELS: Record<string, string> = {
+  detected: "Bumps detected",
+  reminder_sent: "Reminders sent",
+  panel_open: "Panel opened",
+  panel_action: "Panel actions",
+  view: "Views",
+  interact: "Menu interactions",
+  use: "Uses",
+};
+
+export function featureGroupLabel(key: string): string {
+  const known = FEATURE_GROUP_LABELS[key];
+  if (known) return known;
+  const cleaned = words(key);
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : key;
+}
+
+export function featureMetricLabel(metric: string): string {
+  const known = FEATURE_METRIC_LABELS[metric];
+  if (known) return known;
+  const cleaned = words(metric);
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : metric;
+}
+
 /** "panel_roles" -> "panel roles". */
 function words(part: string): string {
   return part.replace(/[_-]+/g, " ").trim();

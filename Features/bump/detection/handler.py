@@ -426,6 +426,8 @@ class BumpHandler(commands.Cog):
         try:
             bot_name = bot_name.lower()
             logger.info(f"[{message.guild.id}] {bot_name.capitalize()} bump detected.")
+            from Features.usage_tracking import record_feature
+            record_feature(self.bot, message.guild.id, "bumps", "detected")
 
             # Save bump timestamp using the new config manager
             await self.bot.guild_config_manager.set_value(
@@ -1091,7 +1093,11 @@ class BumpHandler(commands.Cog):
         already went out. Only called after the message actually left.
         """
         updates = {}
-        for bot_name in set(bot_names):
+        names = set(bot_names)
+        if names:
+            from Features.usage_tracking import record_feature
+            record_feature(self.bot, guild_id, "bumps", "reminder_sent", count=len(names))
+        for bot_name in names:
             stamp = int(timestamps.get(f"{bot_name}_timestamp", 0) or 0)
             if stamp:
                 updates[f"timestamps.{bot_name}_reminded"] = stamp

@@ -116,6 +116,7 @@ export default function StaffPage() {
 
   const [days, setDays] = useState<UsageWindowDays>(30);
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
+  const [selectedFeature, setSelectedFeature] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const usageRef = useRef<HTMLElement>(null);
@@ -156,11 +157,11 @@ export default function StaffPage() {
     const seq = ++usageSeq.current;
     setUsage(START);
     void load(
-      () => api.staffUsage(days, selected?.id),
+      () => api.staffUsage(days, selected?.id, selectedFeature),
       setUsage,
       () => aliveRef.current && seq === usageSeq.current,
     );
-  }, [allowed, holdsStats, days, selected, refreshTick]);
+  }, [allowed, holdsStats, days, selected, selectedFeature, refreshTick]);
 
   function refresh() {
     setRefreshTick((n) => n + 1);
@@ -245,6 +246,8 @@ export default function StaffPage() {
               loading={servers.loading}
               failed={servers.failed}
               selectedId={selected?.id ?? null}
+              selectedFeature={selectedFeature}
+              onSelectFeature={setSelectedFeature}
               onSelect={(server: StaffServer | null) =>
                 pickServer(server ? { id: server.guild_id, name: serverLabel(server.name, server.guild_id) } : null)
               }
@@ -259,6 +262,8 @@ export default function StaffPage() {
               server={selected}
               onClearServer={() => setSelected(null)}
               onPickServer={pickServer}
+              feature={selectedFeature}
+              onPickFeature={setSelectedFeature}
               data={usage.data}
               loading={usage.loading}
               failed={usage.failed}
