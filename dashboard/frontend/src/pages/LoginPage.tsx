@@ -28,7 +28,7 @@ export default function LoginPage() {
   return (
     <main className="login-main">
       <div className="login-hero">
-        <img className="login-mark" src="/brand/artifact-belltower.svg" alt="" />
+        <img className="login-mark" src="/brand/bot-avatar.png" alt="" />
         <h1>Imperial Reminder</h1>
         <p className="tagline">
           Sign in with Discord to manage your server's bump reminders. Your Empire of Shadows

@@ -197,7 +197,7 @@ export default function OverviewPage() {
 
         <section className="dash-hero">
           <div className="dash-hero__orb" />
-          <img className="dash-hero__sigil" src="/brand/artifact-belltower.svg" alt="" />
+          <img className="dash-hero__sigil" src="/brand/bot-avatar.png" alt="" />
           <div className="dash-hero__copy">
             <span className="dash-hero__eyebrow">Server</span>
             <h1 className="dash-hero__title">{guild?.name ?? "This server"}</h1>
