@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
+import { isReminderStaff, staffPermissions } from "../api/client";
 import type { User } from "../api/types";
 import { AppShell } from "../_engine/components/AppShell";
 
@@ -37,6 +38,19 @@ export default function AppHeader({
   right,
   hideUser = false,
 }: AppHeaderProps) {
+  // Staff holding any of ImperialReminder's staff permissions get a Staff link.
+  // Asked once per page load (staffPermissions shares one request), and only
+  // once somebody is signed in.
+  const [isStaff, setIsStaff] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    staffPermissions().then((permissions) => {
+      if (alive) setIsStaff(isReminderStaff(permissions));
+    });
+    return () => { alive = false; };
+  }, [user]);
+
   return (
     <AppShell
       user={user}
@@ -55,6 +69,12 @@ export default function AppHeader({
           <NavLink to="/me/privacy" className={navClass}>Privacy</NavLink>
           {user.can_access_settings_any && (
             <NavLink to="/settings" className={navClass}>Manage</NavLink>
+          )}
+          {/* Only for Empire of Shadows staff holding a reminder.* permission.
+              Hiding it is not the gate: the server refuses the staff routes to
+              anyone else. */}
+          {isStaff && (
+            <NavLink to="/staff" className={navClass}>Staff</NavLink>
           )}
         </>
       ) : null}

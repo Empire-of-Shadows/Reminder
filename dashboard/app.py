@@ -25,6 +25,7 @@ from dashboard.routers.dashboard import router as dashboard_router
 from dashboard.routers.member import router as member_router
 from dashboard.routers.overview import router as overview_router
 from dashboard.routers.settings import router as settings_router
+from dashboard.routers.staff import router as staff_router
 from dashboard.routers.user_data import router as user_data_router
 from status_push import start_status_push, stop_status_push
 from storage.log import get_logger
@@ -122,6 +123,7 @@ app.include_router(overview_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
 app.include_router(audit_log_router, prefix="/api")
 app.include_router(user_data_router, prefix="/api")
+app.include_router(staff_router, prefix="/api")
 
 
 # Each database gets this long to answer. Both pings run at once, so /health stays inside

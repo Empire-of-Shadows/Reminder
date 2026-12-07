@@ -30,6 +30,7 @@ const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const SettingsHubPage = lazy(() => import("./pages/SettingsHubPage"));
 const AuditLogPage = lazy(() => import("./pages/AuditLogPage"));
+const StaffPage = lazy(() => import("./pages/StaffPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const PrivacyPolicyPage = lazy(() => import("./pages/PrivacyPolicyPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
@@ -63,6 +64,11 @@ export default function App() {
           <Route path="/settings" element={<SettingsHubPage />} />
           <Route path="/settings/guilds/:guildId/settings" element={<SettingsPage />} />
           <Route path="/settings/guilds/:guildId/audit-log" element={<AuditLogPage />} />
+
+          {/* Fleet staff with a reminder.* permission. Everyone else is sent to
+              /me by the page itself, the same place the catch-all below sends
+              an unknown address. */}
+          <Route path="/staff" element={<StaffPage />} />
 
           {/* Back-compat. The home page was /dashboard and one server's admin
               pages were /settings/<id>, so both are out there in bookmarks and

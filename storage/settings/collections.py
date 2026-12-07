@@ -56,6 +56,37 @@ COLLECTIONS: dict[str, CollectionConfig] = {
                        expireAfterSeconds=31_536_000),  # 365 days
         ],
     ),
+    # How often each command and component is used, per server per UTC day (the engine
+    # ``storage.usage.UsageCounter``, fed by ``Features/usage_tracking.py``; read by the
+    # dashboard for fleet staff). One document per (guild_id, date): ``total`` plus
+    # ``commands`` / ``components`` count maps. Never records who used anything.
+    #
+    # ``guild_id`` is a STRING here, the ecosystem convention. Query with ``str()``.
+    # No migration: the collection is new. TTL: a day's document is removed 400 days after
+    # that day (``expires_at``, set on insert).
+    "usage_daily": CollectionConfig(
+        name="UsageDaily",
+        database=REMINDER_DB,
+        connection="primary",
+        indexes=[
+            IndexModel([("guild_id", 1), ("date", 1)], unique=True, name="usage_guild_date_uq"),
+            IndexModel([("date", 1)], name="usage_date_idx"),
+            IndexModel([("expires_at", 1)], name="usage_ttl", expireAfterSeconds=0),
+        ],
+    ),
+    # The bot's own list of the servers it is in (the engine ``storage.usage.GuildDirectory``,
+    # kept by ``Features/usage_tracking.py``): name, icon hash, member count, present/left.
+    # Lets the dashboard show the server and member totals without asking Discord. A STRING
+    # ``guild_id`` like ``usage_daily``. No migration: the collection is new.
+    "guild_directory": CollectionConfig(
+        name="GuildDirectory",
+        database=REMINDER_DB,
+        connection="primary",
+        indexes=[
+            IndexModel([("guild_id", 1)], unique=True, name="guild_directory_guild_id_uq"),
+            IndexModel([("present", 1)], name="guild_directory_present_idx"),
+        ],
+    ),
 }
 
 

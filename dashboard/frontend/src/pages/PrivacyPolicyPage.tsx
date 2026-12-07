@@ -11,7 +11,7 @@ import AppHeader from "../components/AppHeader";
  * over a numbered `legal-doc` body. Renders without a session - it tries to
  * load the signed-in user only to personalise the header, and ignores failures.
  */
-const EFFECTIVE_DATE = "August 24, 2026";
+const EFFECTIVE_DATE = "December 7, 2026";
 
 export default function PrivacyPolicyPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -68,6 +68,15 @@ export default function PrivacyPolicyPage() {
                 entries are removed automatically after a year.
               </li>
               <li><strong>A session cookie</strong> that keeps you signed in to the dashboard.</li>
+              <li>
+                <strong>Feature counts</strong>: for each server, the bot counts how many times
+                each of its commands and buttons is used per day. It does not record who used
+                them. These counts are kept for about 13 months and then deleted automatically.
+              </li>
+              <li>
+                <strong>Server details</strong>: the bot keeps each server's name, icon and
+                member count, and updates them while it is in that server.
+              </li>
             </ul>
             <p className="muted">
               The bot reads messages in your configured bump channel so it can recognise a bump
@@ -75,7 +84,8 @@ export default function PrivacyPolicyPage() {
               is tied to your account. It is written to the server's own operational log, which we
               use for troubleshooting; only the bump channel is read this way, and no other channel
               in your server is. We do not track individual members' messages, activity, or
-              profiles, so there is nothing personal to opt out of.
+              profiles, so there is nothing personal to opt out of. Feature counts and server
+              details are about a server as a whole and are never linked to you.
             </p>
           </section>
 
@@ -85,6 +95,13 @@ export default function PrivacyPolicyPage() {
               We use this data to run bump reminders and gate the
               dashboard's settings to people who can manage a server. We do not sell your data and
               we do not show advertising.
+            </p>
+            <p>
+              Feature counts and server details help us see which parts of the bot are used and
+              look after it. A small number of Empire of Shadows staff, given permission to do
+              so, can see these server-level figures for every server the bot is in: the list
+              of servers with their names and member counts, and how often each command and
+              button is used. They cannot see what any individual member does.
             </p>
           </section>
 
@@ -112,7 +129,8 @@ export default function PrivacyPolicyPage() {
             <p>
               We keep a server's bump configuration until a manager changes it or the bot is
               removed from the server, after which related configuration may be cleaned up. Settings-change records are removed
-              automatically one year after they were written. Login sessions expire automatically.
+              automatically one year after they were written. Daily feature counts are deleted
+              automatically after about 13 months. Login sessions expire automatically.
             </p>
           </section>
 

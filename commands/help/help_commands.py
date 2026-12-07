@@ -11,6 +11,7 @@ Deliberately NOT behind ``setup_gatekeeper.check_or_notify``: this bot's help is
 what explains how to finish setup, so it has to work on an unconfigured guild.
 """
 
+import os
 from pathlib import Path
 
 import discord
@@ -41,6 +42,15 @@ MISSING_ATTACH_NOTE = (
     "-# This page's picture is hidden because I am missing the **Attach Files** "
     "permission here. An admin can grant it to my role."
 )
+
+
+def _usage_id(name: str) -> str:
+    """``reminder:help:<name>:<nonce>``. The first three segments are the stable name the usage
+    counter records (``Features/usage_tracking.py``). The nonce keeps every render's ids
+    unique, as discord.py's own random ids did: picking a category edits the message with a
+    fresh view and then stops the old one, and discord.py files both views' components under
+    the same message by custom_id, so a repeated id would be unregistered by that stop."""
+    return f"reminder:help:{name}:{os.urandom(16).hex()}"
 
 
 def can_attach_files(interaction: discord.Interaction) -> bool:
@@ -110,6 +120,7 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
         self.add_item(container)
 
         select = ui.Select(
+            custom_id=_usage_id("category"),
             placeholder="Pick a help category...",
             options=[
                 discord.SelectOption(
@@ -129,7 +140,8 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
         # This bot's own invite, so joining through it gives the member this bot's role.
         support_btn = ui.Button(label="Support Server", url=SUPPORT_INVITE_URL)
         wiki_btn = ui.Button(label="Wiki", url=WIKI_URL)
-        close_btn = ui.Button(label="Close", style=discord.ButtonStyle.secondary)
+        close_btn = ui.Button(
+            label="Close", style=discord.ButtonStyle.secondary, custom_id=_usage_id("close"))
         close_btn.callback = self._on_close
         self.add_item(ui.ActionRow(dashboard_btn, wiki_btn, support_btn, close_btn))
 

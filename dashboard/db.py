@@ -42,6 +42,22 @@ def _get_client() -> AsyncMongoClient:
     return _shared_client
 
 
+# --- Bot-data collection managers (engine CollectionManagers) ----------------
+
+def usage_daily():
+    """ImperialReminder.UsageDaily - per server per UTC day, how often each command and button
+    was used, with no record of who (``guild_id`` is a STRING). Written by the bot; read here
+    only for staff holding ``reminder.stats`` (``services/staff.py``)."""
+    return db_manager.get_collection_manager("usage_daily")
+
+
+def guild_directory():
+    """ImperialReminder.GuildDirectory - one document per server the bot is or was in: name,
+    icon hash, member count, present (``guild_id`` is a STRING). Written by the bot; read here
+    only for the staff dashboard (``services/staff.py``)."""
+    return db_manager.get_collection_manager("guild_directory")
+
+
 # --- Shared session store accessors (locked names across the ecosystem) ------
 
 def shared_sessions():
@@ -55,3 +71,12 @@ def oauth_states():
     TTL-indexed on `created_at` (10 minutes).
     """
     return _get_client()["WebSessions"]["OAuthStates"]
+
+
+def staff_registry():
+    """WebSessions.Staff - the fleet staff registry (one document per staff member).
+
+    Shared by every dashboard and written only by the main site's owner-only staff page;
+    this dashboard only reads it, through ``_engine/auth/staff.py``. ``user_id`` is a STRING.
+    """
+    return _get_client()["WebSessions"]["Staff"]
