@@ -5,6 +5,7 @@ import type { Guild, User } from "../api/types";
 import { formatError } from "../_engine/api/formatError";
 import { formatCount } from "../_engine/format";
 import ServerPicker, { pickerMeta } from "../_engine/components/overview/ServerPicker";
+import SignalStrip, { type Signal } from "../_engine/components/overview/SignalStrip";
 import { Tile } from "../_engine/components/overview/Tile";
 import AppHeader from "../components/AppHeader";
 import PageSkeleton from "../components/PageSkeleton";
@@ -34,7 +35,7 @@ function StatsHero({ stats }: { stats: PublicStats | null }) {
   return (
     <section className="dash-hero">
       <div className="dash-hero__orb" />
-      <img className="dash-hero__sigil" src="/brand/bot-avatar.png" alt="" />
+      <img className="dash-hero__sigil" src="/brand/bot-avatar.svg" alt="" />
       <div className="dash-hero__copy">
         <span className="dash-hero__eyebrow">Empire Overview</span>
         <h1 className="dash-hero__title">Imperial Reminder</h1>
@@ -49,18 +50,6 @@ function StatsHero({ stats }: { stats: PublicStats | null }) {
           )}
         </p>
       </div>
-      {stats && (
-        <div className="dash-hero__strip">
-          <div className="empire-stat">
-            <div className="empire-stat__value">{formatCount(stats.servers)}</div>
-            <div className="empire-stat__label">Servers</div>
-          </div>
-          <div className="empire-stat">
-            <div className="empire-stat__value">{formatCount(stats.bots_tracked)}</div>
-            <div className="empire-stat__label">Bots Tracked</div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
@@ -118,16 +107,26 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {guilds.length > 0 && (
+        {(guilds.length > 0 || stats) && (
           <div className="ov-command">
-            <ServerPicker
-              guilds={guilds}
-              // Nothing is ever selected here: this page IS the list of your
-              // servers, and choosing one leaves it for that server's overview.
-              selectedGuildId={null}
-              onSelect={selectGuild}
-              meta={pickerMeta(null, guilds.length, "Imperial Reminder")}
-            />
+            {guilds.length > 0 && (
+              <ServerPicker
+                guilds={guilds}
+                // Nothing is ever selected here: this page IS the list of your
+                // servers, and choosing one leaves it for that server's overview.
+                selectedGuildId={null}
+                onSelect={selectGuild}
+                meta={pickerMeta(null, guilds.length, "Imperial Reminder")}
+              />
+            )}
+            {stats && (
+              <SignalStrip
+                signals={[
+                  { key: "servers", label: "Servers", value: formatCount(stats.servers) },
+                  { key: "bots-tracked", label: "Bots Tracked", value: formatCount(stats.bots_tracked) },
+                ] satisfies Signal[]}
+              />
+            )}
           </div>
         )}
 
