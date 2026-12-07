@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { User } from "../api/types";
+import { DashHero } from "../_engine/components/DashHero";
 import AppHeader from "../components/AppHeader";
 
 /**
@@ -23,16 +24,12 @@ export default function PrivacyPolicyPage() {
   return (
     <div className="app-layout">
       <AppHeader user={user} />
-      <div style={{ padding: "0 24px 24px" }}>
-        <section className="dash-hero">
-          <div className="dash-hero__orb" />
-          <img className="dash-hero__sigil" src="/brand/bot-avatar.png" alt="" />
-          <div className="dash-hero__copy">
-            <span className="dash-hero__eyebrow">Legal</span>
-            <h1 className="dash-hero__title">Privacy Policy</h1>
-            <p className="dash-hero__sub">Effective {EFFECTIVE_DATE}</p>
-          </div>
-        </section>
+      <div className="page">
+        <DashHero
+          eyebrow="Legal"
+          title="Privacy Policy"
+          sub={`Effective ${EFFECTIVE_DATE}`}
+        />
 
         <div className="legal-doc">
           <section className="section card">

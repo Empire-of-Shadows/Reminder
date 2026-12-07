@@ -8,8 +8,11 @@ import type {
   GuildSettings,
   Role,
   SettingsPatch,
+  User,
 } from "../api/types";
 import { formatError } from "../_engine/api/formatError";
+import { DashHero } from "../_engine/components/DashHero";
+import { useGuilds } from "../_engine/components/overview/GuildContext";
 import {
   ChannelField,
   Fieldset,
@@ -272,8 +275,10 @@ function railBadge(slug: Slug, d: GuildSettings, bots: BumpBot[]): Badge {
 
 export default function SettingsPage() {
   const { guildId = "" } = useParams();
+  const { guilds } = useGuilds();
   const [searchParams, setSearchParams] = useSearchParams();
   const adminHref = useAdminHref();
+  const [user, setUser] = useState<User | null>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [channelsFailed, setChannelsFailed] = useState(false);
@@ -290,6 +295,17 @@ export default function SettingsPage() {
   const [pendingSlug, setPendingSlug] = useState<Slug | null>(null);
 
   const slug = parseSlug(searchParams.get("s"));
+
+  useEffect(() => {
+    let alive = true;
+    api.me().then((u) => { if (alive) setUser(u); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const guildName = useMemo(
+    () => guilds.find((g) => g.id === guildId)?.name,
+    [guilds, guildId],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -436,9 +452,15 @@ export default function SettingsPage() {
 
   return (
     <div className="app-layout">
-      <AppHeader title="Server Settings" />
+      <AppHeader user={user} />
 
       <div className="page">
+        <DashHero
+          eyebrow={guildName ?? "Server"}
+          title="Server Settings"
+          sub="Configure bump reminders, channels, and permissions for this server."
+        />
+
         {/* The admin tab bar replaces the back button that used to sit in the
             header: it goes back to the same place and also says what the other
             page for this server is. */}

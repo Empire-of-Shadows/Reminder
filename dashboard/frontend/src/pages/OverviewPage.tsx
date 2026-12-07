@@ -11,6 +11,7 @@ import type {
 } from "../api/types";
 import { formatError } from "../_engine/api/formatError";
 import { formatCount } from "../_engine/format";
+import { DashHero } from "../_engine/components/DashHero";
 import SignalStrip, { type Signal } from "../_engine/components/overview/SignalStrip";
 import { Tile } from "../_engine/components/overview/Tile";
 import AppHeader from "../components/AppHeader";
@@ -189,22 +190,18 @@ export default function OverviewPage() {
       <AppHeader user={user} />
 
       <div className="page">
-        <section className="dash-hero">
-          <div className="dash-hero__orb" />
-          <img className="dash-hero__sigil" src="/brand/bot-avatar.svg" alt="" />
-          <div className="dash-hero__copy">
-            <span className="dash-hero__eyebrow">Server</span>
-            <h1 className="dash-hero__title">{guild?.name ?? "This server"}</h1>
-            {/* A server the bot has not been added to has no reminder doing
-                anything in it yet, so the standard line would be a claim the
-                page then contradicts one card down. */}
-            <p className="dash-hero__sub">
-              {guild?.setup_required
-                ? "Imperial Reminder has not been added to this server yet."
-                : "What the bump reminder is doing here, and whether it reaches you."}
-            </p>
-          </div>
-        </section>
+        {/* A server the bot has not been added to has no reminder doing
+            anything in it yet, so the standard line would be a claim the
+            page then contradicts one card down. */}
+        <DashHero
+          eyebrow="Server"
+          title={guild?.name ?? "This server"}
+          sub={
+            guild?.setup_required
+              ? "Imperial Reminder has not been added to this server yet."
+              : "What the bump reminder is doing here, and whether it reaches you."
+          }
+        />
 
         <GuildNav
           guildId={guildId}

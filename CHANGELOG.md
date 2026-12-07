@@ -3,6 +3,13 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-07 (steady dashboard layout)
+
+### Changed
+- **Headers, hero banners, and the server picker stay in place across pages.** Moving between
+  the main overview, server pages, settings, change history, privacy, and staff pages no longer
+  shifts or resizes the top navigation, hero banner, or server selector.
+
 ## [Unreleased] - 2026-12-06 (privacy controls in Discord)
 
 ### Added

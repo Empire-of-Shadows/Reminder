@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { AuditLogRow, AuditLogSummary } from "../api/types";
+import type { AuditLogRow, AuditLogSummary, User } from "../api/types";
 import { formatError } from "../_engine/api/formatError";
 import { formatDuration } from "../components/overview/format";
 import { formatDateTime, formatRelative } from "../_engine/format";
+import { DashHero } from "../_engine/components/DashHero";
+import { useGuilds } from "../_engine/components/overview/GuildContext";
 import { KeyValue, SectionUnavailable, Stat, Tile } from "../_engine/components/overview/Tile";
 import AdminNav from "../components/AdminNav";
 import AppHeader from "../components/AppHeader";
@@ -59,6 +61,8 @@ function sourceLabel(source: string): string {
 
 export default function AuditLogPage() {
   const { guildId = "" } = useParams();
+  const { guilds } = useGuilds();
+  const [user, setUser] = useState<User | null>(null);
   const [entries, setEntries] = useState<AuditLogRow[]>([]);
   const [summary, setSummary] = useState<AuditLogSummary | null | undefined>(undefined);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -83,6 +87,17 @@ export default function AuditLogPage() {
       setLoading(false);
     }
   }, [guildId]);
+
+  useEffect(() => {
+    let alive = true;
+    api.me().then((u) => { if (alive) setUser(u); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const guildName = useMemo(
+    () => guilds.find((g) => g.id === guildId)?.name,
+    [guilds, guildId],
+  );
 
   useEffect(() => {
     void loadFirst();
@@ -117,9 +132,15 @@ export default function AuditLogPage() {
 
   return (
     <div className="app-layout">
-      <AppHeader title="Change history" />
+      <AppHeader user={user} />
 
       <div className="page">
+        <DashHero
+          eyebrow={guildName ?? "Server"}
+          title="Change History"
+          sub="Review recent configuration changes in this server."
+        />
+
         {/* The admin tab bar replaces the back button that used to sit in the
             header: Settings is one of its tabs, so the way back is still one
             click and it now says where else this server can be managed. */}

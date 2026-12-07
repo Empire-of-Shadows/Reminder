@@ -4,6 +4,7 @@ import { api, signInUrl } from "../api/client";
 import type { ScopeGuild, User, UserDataSummary } from "../api/types";
 import type { Guild as PickerGuild } from "../_engine/api/types";
 import { formatError } from "../_engine/api/formatError";
+import { DashHero } from "../_engine/components/DashHero";
 import ServerPicker from "../_engine/components/overview/ServerPicker";
 import { KeyValue, Rule, Tile } from "../_engine/components/overview/Tile";
 import AppHeader from "../components/AppHeader";
@@ -159,19 +160,13 @@ export default function PrivacyPage() {
     <div className="app-layout privacy-page">
       <AppHeader user={user} />
 
-      <section className="dash-hero">
-        <div className="dash-hero__orb" />
-        <img className="dash-hero__sigil" src="/brand/bot-avatar.png" alt="" />
-        <div className="dash-hero__copy">
-          <span className="dash-hero__eyebrow">Account Control</span>
-          <h1 className="dash-hero__title">Privacy &amp; Data</h1>
-          <p className="dash-hero__sub">
-            What Imperial Reminder stores, and how to take it back.
-          </p>
-        </div>
-      </section>
-
       <div className="page">
+        <DashHero
+          eyebrow="Account Control"
+          title="Privacy & Data"
+          sub="What Imperial Reminder stores, and how to take it back."
+        />
+
         {error && (
           <div className="alert danger" role="alert" style={{ marginTop: 16 }}>
             {error}

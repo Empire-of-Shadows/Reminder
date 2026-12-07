@@ -4,6 +4,7 @@ import { api, fetchPublicStats, type PublicStats } from "../api/client";
 import type { Guild, User } from "../api/types";
 import { formatError } from "../_engine/api/formatError";
 import { formatCount } from "../_engine/format";
+import { DashHero } from "../_engine/components/DashHero";
 import ServerPicker, { pickerMeta } from "../_engine/components/overview/ServerPicker";
 import SignalStrip, { type Signal } from "../_engine/components/overview/SignalStrip";
 import { Tile } from "../_engine/components/overview/Tile";
@@ -33,24 +34,20 @@ import PageSkeleton from "../components/PageSkeleton";
 
 function StatsHero({ stats }: { stats: PublicStats | null }) {
   return (
-    <section className="dash-hero">
-      <div className="dash-hero__orb" />
-      <img className="dash-hero__sigil" src="/brand/bot-avatar.svg" alt="" />
-      <div className="dash-hero__copy">
-        <span className="dash-hero__eyebrow">Empire Overview</span>
-        <h1 className="dash-hero__title">Imperial Reminder</h1>
-        <p className="dash-hero__sub">
-          {stats ? (
-            <>
-              Keeping <strong>{formatCount(stats.bots_tracked)}</strong> bump bots on schedule
-              across {formatCount(stats.servers)} servers.
-            </>
-          ) : (
-            <>Never miss a bump again.</>
-          )}
-        </p>
-      </div>
-    </section>
+    <DashHero
+      eyebrow="Empire Overview"
+      title="Imperial Reminder"
+      sub={
+        stats ? (
+          <>
+            Keeping <strong>{formatCount(stats.bots_tracked)}</strong> bump bots on schedule
+            across {formatCount(stats.servers)} servers.
+          </>
+        ) : (
+          "Never miss a bump again."
+        )
+      }
+    />
   );
 }
 
