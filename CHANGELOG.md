@@ -3,6 +3,13 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-08 (new /help and in-bot artwork)
+
+### Changed
+- **Refreshed the `/help` menu artwork.** Every `/help` page now displays custom Empire of
+  Shadows clockwork crest art, including animated thumbnails on Overview and Bump Reminders,
+  alongside matching artwork for bump readiness, timers, status, and privacy.
+
 ## [Unreleased] - 2026-12-07 (steady dashboard layout)
 
 ### Changed
