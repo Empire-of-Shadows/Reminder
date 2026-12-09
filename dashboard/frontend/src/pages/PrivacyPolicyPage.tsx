@@ -12,7 +12,7 @@ import AppHeader from "../components/AppHeader";
  * over a numbered `legal-doc` body. Renders without a session - it tries to
  * load the signed-in user only to personalise the header, and ignores failures.
  */
-const EFFECTIVE_DATE = "December 7, 2026";
+const EFFECTIVE_DATE = "December 9, 2026";
 
 export default function PrivacyPolicyPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -125,9 +125,16 @@ export default function PrivacyPolicyPage() {
             <h2 className="section-title" style={{ marginTop: 0 }}>6. Data retention</h2>
             <p>
               We keep a server's bump configuration until a manager changes it or the bot is
-              removed from the server, after which related configuration may be cleaned up. Settings-change records are removed
-              automatically one year after they were written. Daily feature counts are deleted
-              automatically after about 13 months. Login sessions expire automatically.
+              removed from the server. When the bot is removed, the server's data is kept for 48
+              hours: if the bot is invited back within that time, everything is kept as it was.
+              After 48 hours the bot deletes the server's bump configuration and bump times, its
+              daily feature counts, and its server details (name, icon and member count). If the
+              bot was removed while it was offline, the 48 hours start once the bot notices it is
+              no longer in the server. Settings-change records are not deleted when the bot
+              leaves: each is removed automatically one year after it was written, and older
+              records that carry no such date are deleted with the rest of the server's data.
+              Daily feature counts are otherwise deleted automatically after about 13 months.
+              Login sessions expire automatically.
             </p>
           </section>
 
@@ -148,8 +155,8 @@ export default function PrivacyPolicyPage() {
             <p>
               Server managers can view and change all stored configuration any time from the{" "}
               <Link to="/settings">Manage</Link> section of this dashboard, or remove it by
-              removing the bot from the server. For anything the self-service page does not
-              cover, contact{" "}
+              removing the bot from the server (it is deleted 48 hours later). For anything the
+              self-service page does not cover, contact{" "}
               <a href="mailto:support@eosofficial.club">support@eosofficial.club</a>.
             </p>
           </section>

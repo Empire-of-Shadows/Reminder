@@ -116,6 +116,16 @@ class TimerEmbedManager(commands.Cog):
         except Exception as e:
             logger.error(f"[{guild_id}] Error scheduling embed update: {e}", exc_info=True)
 
+    def forget_guild(self, guild_id: int) -> None:
+        """Cancel this server's countdown redraw still waiting in the debounce.
+
+        For a server the bot has left (``BumpHandler.forget_guild``): the redraw would
+        otherwise write the countdown message id back into its settings document.
+        """
+        task = self._pending_updates.pop(int(guild_id), None)
+        if task is not None and not task.done():
+            task.cancel()
+
     @staticmethod
     def _resolve_timer_channel(config, fallback_channel_id: int) -> int:
         """Where the countdown embed belongs.

@@ -115,7 +115,10 @@ class GuildConfig:
             # bot went 100% free): stored docs still carry the key until migration
             # m2 unsets it, and listing it here keeps it out of extra_data.
             "timers_channel", "timers_message", "custom_message", "roles", "premium",
-            "bot_delay", "timestamps", "created_at", "updated_at"
+            "bot_delay", "timestamps", "created_at", "updated_at",
+            # The leave tombstone (Features/core/guild_retention.py) is not a setting:
+            # kept out of extra_data so no settings write or page ever carries it.
+            "pending_purge_at",
         }
         extra_data = {k: v for k, v in data.items() if k not in standard_keys}
 

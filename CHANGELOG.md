@@ -3,6 +3,19 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-09 (server data after the bot leaves)
+
+### Changed
+- **If the bot is removed from a server, that server's data is now deleted after 48 hours.**
+  That covers its bump settings and bump times, its daily feature counts and its stored name,
+  icon and member count. Re-inviting the bot within those 48 hours keeps everything exactly as
+  it was. Until now nothing was ever deleted when the bot left.
+- **Servers that removed the bot while it was offline are cleaned up too.** The bot notices
+  it is no longer in a server and gives that server the same 48 hours before deleting its
+  data. This also covers servers that removed the bot before this change.
+- Settings-change history is still kept for a year after each change, as before. Very old
+  entries without a date are deleted with the rest of the server's data.
+
 ## [Unreleased] - 2026-12-08 (new /help and in-bot artwork)
 
 ### Fixed

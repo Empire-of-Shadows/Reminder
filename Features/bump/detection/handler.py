@@ -52,10 +52,11 @@ _SWEEP_WAKE_SETTLE = 1.0
 # Changes the bot writes itself into a server's settings document, which must not wake
 # the sweep: bump times and sent/skipped markers under ``timestamps``, the countdown
 # message id stored per channel as ``timer_message_<channel id>`` (top level; the
-# ``extra_data.`` spelling is accepted too), and the ``updated_at`` stamp every write
-# carries.
+# ``extra_data.`` spelling is accepted too), the ``updated_at`` stamp every write
+# carries, and the leave tombstone ``pending_purge_at`` (Features/core/guild_retention.py,
+# written when the bot leaves a server and cleared when it is invited back).
 _OWN_WRITE_PREFIXES = ("timestamps.", "timer_message_", "extra_data.timer_message_")
-_OWN_WRITE_FIELDS = frozenset({"timestamps", "updated_at"})
+_OWN_WRITE_FIELDS = frozenset({"timestamps", "updated_at", "pending_purge_at"})
 
 
 def is_own_write(change) -> bool:
@@ -919,6 +920,35 @@ class BumpHandler(commands.Cog):
             return None
         task.cancel()
         return task
+
+    def forget_guild(self, guild_id: int, *, channel_ids=()) -> None:
+        """Drop everything this cog holds in memory for one server the bot has left.
+
+        Called by ``Features/core/guild_retention.py`` when the bot is removed and again
+        when the server's data is purged, so nothing can fire for that server or write
+        its settings document back afterwards: its reminder timers, the reminders
+        remembered for the sweep (``_switched_off``, whose re-arm step would otherwise
+        write a skipped marker), its pending countdown redraw, its nudge and duplicate
+        bump records, and the 10 second batches of the channels named in
+        ``channel_ids`` (the batch queues are keyed by channel, so the caller passes
+        the server's channels when it still knows them).
+        """
+        gid = int(guild_id)
+        timer_handler = getattr(self.bot, "timer_handler", None)
+        if timer_handler is not None:
+            timer_handler.cancel_by_scope(guild_id=gid)
+        for key in [k for k in self._switched_off if k[0] == gid]:
+            self._switched_off.pop(key, None)
+        for key in [k for k in self._processed_bumps if k[0] == gid]:
+            self._processed_bumps.pop(key, None)
+        self._setup_nudged.pop(gid, None)
+        self._untracked_nudged.pop(gid, None)
+        for channel_id in channel_ids or ():
+            self.channel_queues.pop(channel_id, None)
+            task = self.channel_tasks.pop(channel_id, None)
+            if task is not None and not task.done():
+                task.cancel()
+        self.embed_manager.forget_guild(gid)
 
     async def schedule_reminder(self, channel, remaining_time, role_id, bot_name):
         try:

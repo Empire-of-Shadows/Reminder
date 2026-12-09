@@ -18,11 +18,11 @@ when the bot connected and never moves after that. Member counts are refreshed e
 from ``fetch_guilds(with_counts=True)`` (Discord's approximate count), falling back to that
 connect-time count for a server the fetch did not return.
 
-That hourly fetch is also the authoritative list of the servers the bot is in. This bot is an
-``AutoShardedBot``, and discord.py 2.7.1's ``AutoShardedConnectionState.parse_ready`` adds the
-guilds of a new session to the cache but never clears it, so a server the bot was removed
-from while disconnected (no ``guild_remove`` arrives) stays in ``bot.guilds`` until a
-restart. So when, and only when, the fetch ran to the end without an error and returned at
+That hourly fetch is also the authoritative list of the servers the bot is in. This bot is a
+plain ``commands.Bot`` (``startup/bot.py``): discord.py 2.7.1's ``ConnectionState.parse_ready``
+clears and refills the guild cache at each fresh login and otherwise follows gateway events,
+so the directory trusts the fetch rather than the cache and a missed ``guild_remove`` never
+leaves a server marked present. So when, and only when, the fetch ran to the end without an error and returned at
 least one server, every directory server missing from it is marked as left. A server the
 gateway reports unavailable (an outage) is kept present as well, whatever the fetch says.
 
@@ -38,6 +38,7 @@ from typing import Any, Dict, FrozenSet, Mapping, NamedTuple, Optional, Tuple
 import discord
 from discord.ext import commands
 
+from Features.core import production_app
 from storage.log import get_logger
 from storage.usage import (
     KIND_COMMAND,
@@ -238,7 +239,19 @@ class UsageTracking(commands.Cog):
 
     # -- server directory ------------------------------------------------------
 
+    def owns_directory(self) -> bool:
+        """Only the production application writes the server directory
+        (``Features/core/production_app.py``, 2026-12-09). A dev app invited to a production
+        server, or pointed at the production database, is in none of production's other
+        servers: its sync and hourly refresh would mark every one of them as left, and its
+        join, rename and leave events would overwrite a server production is still in. A
+        refusal does nothing (no read, no fetch, no write) and logs the one per-process
+        warning. Usage counts are not gated."""
+        return production_app.owns_stored_data_or_warn(self.bot, logger)
+
     async def sync_directory(self) -> Optional[Dict[str, Any]]:
+        if not self.owns_directory():
+            return None
         try:
             result = await self.directory.sync(list(self.bot.guilds), ready=self.bot.is_ready())
         except Exception as exc:
@@ -254,7 +267,10 @@ class UsageTracking(commands.Cog):
     async def refresh_member_counts(self) -> int:
         """One hourly refresh: store member counts, then mark as left every directory server
         missing from a COMPLETE, non-empty fetch (never from a failed or partial one). Any
-        error is logged and the loop carries on."""
+        error is logged and the loop carries on. A process that is not the production
+        application fetches and writes nothing."""
+        if not self.owns_directory():
+            return 0
         try:
             snapshot = await fetch_member_counts(self.bot)
             written = await self.directory.set_member_counts(snapshot.counts)
@@ -293,6 +309,8 @@ class UsageTracking(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild) -> None:
+        if not self.owns_directory():
+            return
         await self._directory_call("join", guild.id, self.directory.upsert(guild))
 
     @commands.Cog.listener()
@@ -301,11 +319,15 @@ class UsageTracking(commands.Cog):
         # connect-time one, so it is left to the hourly refresh.
         if before.name == after.name and before.icon == after.icon:
             return
+        if not self.owns_directory():
+            return
         await self._directory_call(
             "update", after.id, self.directory.upsert(after, with_member_count=False))
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
+        if not self.owns_directory():
+            return
         await self._directory_call("leave", guild.id, self.directory.mark_left(guild.id))
 
 
