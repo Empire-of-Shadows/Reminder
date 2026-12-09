@@ -12,7 +12,7 @@ import type {
 } from "../api/types";
 import { formatError } from "../_engine/api/formatError";
 import { DashHero } from "../_engine/components/DashHero";
-import { useGuilds } from "../_engine/components/overview/GuildContext";
+import { useGuilds, useUnsavedGuard } from "../_engine/components/overview/GuildContext";
 import {
   ChannelField,
   Fieldset,
@@ -382,6 +382,10 @@ export default function SettingsPage() {
     !!settings &&
     !!lastSaved &&
     sectionSnapshot(target, settings) !== sectionSnapshot(target, lastSaved);
+
+  // Any section with unsaved edits (the rail's "Unsaved" badge): a server switch
+  // from the picker drops the whole draft, so it asks first.
+  useUnsavedGuard(RAIL_ITEMS.some((i) => isDirty(i.slug)));
 
   async function save(target: Slug) {
     if (!settings) return;

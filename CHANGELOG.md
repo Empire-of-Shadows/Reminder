@@ -9,6 +9,9 @@ For the technical, commit-level history, see git.
 - **Switching servers on the dashboard now loads the new server's page fresh.** A page could
   keep showing the previous server's settings while the new one loaded, or after it failed to
   load, and saving could copy those old values onto the server you had just picked.
+- **The dashboard now asks before a server switch throws away unsaved changes.** If you have
+  edits you have not saved yet and pick another server from the server menu, it asks first:
+  Discard and switch, or Stay to keep working on them.
 
 ### Changed
 - **Refreshed the `/help` menu artwork.** Every `/help` page now displays custom Empire of
