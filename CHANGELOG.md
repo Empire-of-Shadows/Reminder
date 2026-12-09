@@ -5,6 +5,11 @@ For the technical, commit-level history, see git.
 
 ## [Unreleased] - 2026-12-08 (new /help and in-bot artwork)
 
+### Fixed
+- **Switching servers on the dashboard now loads the new server's page fresh.** A page could
+  keep showing the previous server's settings while the new one loaded, or after it failed to
+  load, and saving could copy those old values onto the server you had just picked.
+
 ### Changed
 - **Refreshed the `/help` menu artwork.** Every `/help` page now displays custom Empire of
   Shadows clockwork crest art, including animated thumbnails on Overview and Bump Reminders,

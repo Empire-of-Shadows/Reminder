@@ -11,6 +11,7 @@ import {
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import PageSkeleton from "./components/PageSkeleton";
+import { PerGuild } from "./components/PerGuild";
 import { AppFooter } from "./_engine/components/AppFooter";
 import { GuildProvider } from "./_engine/components/overview/GuildContext";
 import { api } from "./api/client";
@@ -57,13 +58,19 @@ export default function App() {
           <Route path="/me" element={<MeOrRedirect />} />
           {/* The per-server landing: what the reminder is doing in this one
               server, and the server sections underneath for its managers. */}
-          <Route path="/me/guilds/:guildId/overview" element={<OverviewPage />} />
+          <Route path="/me/guilds/:guildId/overview" element={<PerGuild><OverviewPage /></PerGuild>} />
           <Route path="/me/privacy" element={<PrivacyPage />} />
 
           {/* Admin config lives under /settings. */}
           <Route path="/settings" element={<SettingsHubPage />} />
-          <Route path="/settings/guilds/:guildId/settings" element={<SettingsPage />} />
-          <Route path="/settings/guilds/:guildId/audit-log" element={<AuditLogPage />} />
+          <Route
+            path="/settings/guilds/:guildId/settings"
+            element={<PerGuild><SettingsPage /></PerGuild>}
+          />
+          <Route
+            path="/settings/guilds/:guildId/audit-log"
+            element={<PerGuild><AuditLogPage /></PerGuild>}
+          />
 
           {/* Fleet staff with a reminder.* permission. Everyone else is sent to
               /me by the page itself, the same place the catch-all below sends
