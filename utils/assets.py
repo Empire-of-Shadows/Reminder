@@ -5,8 +5,9 @@ The art is decoration, so it never costs a message:
 
 - **Fallback.** A missing or unreadable file, a channel where the bot lacks Attach Files,
   or a channel whose permissions cannot be read (no server, so a DM) sends the message
-  exactly as it was sent before the art existed. A send refused WITH the file (403, or
-  413 for the size) is sent again at once without it.
+  exactly as it was sent before the art existed. A send refused WITH the file with any
+  4xx (403, 413 for the size, or anything else Discord rejects) is sent again at once
+  without it; a 5xx or a non-HTTP error is raised, never retried.
 - **Upload once.** Art is uploaded only when a message is first sent. An edit never
   uploads: ``message.edit`` without ``attachments=`` keeps every attachment the message
   has (discord.py 2.7 then sends no ``attachments`` key at all), so ``keep_art_on_edit``
@@ -88,8 +89,18 @@ def with_thumbnail(embed: discord.Embed, filename: str) -> discord.Embed:
     return art
 
 
-def _refused_for_the_art(error: discord.HTTPException) -> bool:
-    return isinstance(error, discord.Forbidden) or getattr(error, "status", None) == 413
+def _is_4xx(error: discord.HTTPException) -> bool:
+    """Discord answered with a 4xx: it refused the request before creating any message,
+    so sending again without the art cannot post (or ping) twice."""
+    status = getattr(error, "status", None)
+    return isinstance(status, int) and 400 <= status < 500
+
+
+def _expected_art_refusal(error: discord.HTTPException) -> bool:
+    """The refusals the art is known to cause: no Attach Files (403) or too large (413 /
+    Discord code 40005). Any other 4xx also falls back, but is logged as a warning."""
+    return (isinstance(error, discord.Forbidden) or getattr(error, "status", None) == 413
+            or getattr(error, "code", None) == 40005)
 
 
 async def send_with_art(channel, filename: str, *args, embed: Optional[discord.Embed] = None, **kwargs):
@@ -109,12 +120,19 @@ async def send_with_art(channel, filename: str, *args, embed: Optional[discord.E
     try:
         return await channel.send(*args, file=file, **art_kwargs)
     except discord.HTTPException as e:
-        if not _refused_for_the_art(e):
+        # Only a 4xx falls back: a 5xx (or a non-HTTP error) may already have posted
+        # the message, and a second send could ping twice.
+        if not _is_4xx(e):
             raise
         guild_id = getattr(getattr(channel, "guild", None), "id", None)
-        logger.info(
-            f"[{guild_id}] Sending without {filename}: refused with it ({getattr(e, 'status', None)})"
-        )
+        status, code = getattr(e, "status", None), getattr(e, "code", None)
+        if _expected_art_refusal(e):
+            logger.info(f"[{guild_id}] Sending without {filename}: refused with it ({status})")
+        else:
+            logger.warning(
+                f"[{guild_id}] Sending without {filename}: Discord refused the send with it "
+                f"(status {status}, code {code})"
+            )
     finally:
         file.close()
     return await channel.send(*args, **kwargs)
