@@ -20,6 +20,7 @@ from storage.sub_systems.bump_config import (
 from storage.config_manager import ConfigReadError
 from storage.log import get_logger
 from admin.setup_notice import setup_notice_embed
+from utils.assets import REMINDER_ART, SETUP_ART, send_with_art
 
 logger = get_logger("BumpHandler")
 
@@ -203,7 +204,7 @@ class BumpHandler(commands.Cog):
                 ),
                 title="Bump Detected - Setup Required",
             )
-            await message.channel.send(embed=embed)
+            await send_with_art(message.channel, SETUP_ART, embed=embed)
             logger.info(f"[{guild.id}] Sent setup nudge after an unconfigured bump")
         except discord.Forbidden:
             logger.info(f"[{guild.id}] Forbidden sending setup nudge")
@@ -253,7 +254,7 @@ class BumpHandler(commands.Cog):
                 ),
                 title="Bump Detected - Bot Not Tracked",
             )
-            await message.channel.send(embed=embed)
+            await send_with_art(message.channel, SETUP_ART, embed=embed)
             logger.info(f"[{guild.id}] Sent untracked-bot notice for {bot_name}")
         except discord.Forbidden:
             logger.info(f"[{guild.id}] Forbidden sending untracked-bot notice")
@@ -475,8 +476,10 @@ class BumpHandler(commands.Cog):
             active_timers, expired_timers = await self.get_timers(config)
 
             role_id = config.bump_role
+            # after_bump: this repost carries the detected crest (utils/assets.py).
             await self.embed_manager.schedule_embed_update(
-                message.guild.id, message.channel.id, role_id, active_timers, expired_timers
+                message.guild.id, message.channel.id, role_id, active_timers, expired_timers,
+                after_bump=True,
             )
 
             self._supersede_pending_reminder(message.guild.id, message.channel.id, bot_name)
@@ -1093,7 +1096,9 @@ class BumpHandler(commands.Cog):
             )
 
             try:
-                await channel.send(message, allowed_mentions=mentions)
+                # The ready crest is attached under the text when the bot may attach
+                # files here; otherwise the reminder goes out exactly as before.
+                await send_with_art(channel, REMINDER_ART, message, allowed_mentions=mentions)
                 logger.info(f"Sent batched bump reminder for {channel.guild.id} in {channel.id}: {bots}")
                 if config is not None:
                     await self._mark_reminded(

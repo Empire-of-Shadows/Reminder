@@ -16,6 +16,12 @@ For the technical, commit-level history, see git.
 - Settings-change history is still kept for a year after each change, as before. Very old
   entries without a date are deleted with the rest of the server's data.
 
+### Fixed
+- **The reminder artwork now actually shows.** Bump reminders, the countdown message, the
+  "Bump Detected" setup notices and the `/privacy` panel now carry their crest. The countdown shows a check mark when it
+  is posted right after a bump, and an hourglass the rest of the time. If the bot cannot attach
+  files in a channel, the message is posted exactly as before, just without the picture.
+
 ## [Unreleased] - 2026-12-08 (new /help and in-bot artwork)
 
 ### Fixed
@@ -28,8 +34,10 @@ For the technical, commit-level history, see git.
 
 ### Changed
 - **Refreshed the `/help` menu artwork.** Every `/help` page now displays custom Empire of
-  Shadows clockwork crest art, including animated thumbnails on Overview and Bump Reminders,
-  alongside matching artwork for bump readiness, timers, status, and privacy.
+  Shadows clockwork crest art, including animated thumbnails on Overview and Bump Reminders.
+  (Corrected 2026-12-09: this entry also promised artwork on reminders, the countdown, status
+  and privacy, but none of it appeared. Reminders, the countdown, which is the status message,
+  and the `/privacy` panel got theirs on 2026-12-09.)
 
 ## [Unreleased] - 2026-12-07 (steady dashboard layout)
 

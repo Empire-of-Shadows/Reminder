@@ -6,6 +6,7 @@ from discord.ext import commands
 from Features.core.guild_scope import cached_guild_channel, resolve_guild_channel
 from storage.log import get_logger
 from storage.sub_systems.bump_config import BOT_DISPLAY_NAMES
+from utils.assets import COUNTDOWN_ART, DETECTED_ART, keep_art_on_edit, send_with_art
 
 logger = get_logger("TimerEmbedManager")
 
@@ -13,6 +14,9 @@ logger = get_logger("TimerEmbedManager")
 # whether it is replacing a repost.
 _IN_PLACE_TASK = "countdown-edit-in-place"
 _REPOST_TASK = "countdown-repost"
+# A repost asked for by a detected bump: it carries the detected crest (owner ruling
+# 2026-12-09), and a later request replacing it in the debounce keeps that crest.
+_BUMP_REPOST_TASK = "countdown-repost-after-bump"
 
 
 class TimerEmbedManager(commands.Cog):
@@ -84,6 +88,7 @@ class TimerEmbedManager(commands.Cog):
         expired_timers: List[str],
         *,
         in_place: bool = False,
+        after_bump: bool = False,
     ):
         """Redraw the countdown after the 10 second debounce.
 
@@ -92,6 +97,9 @@ class TimerEmbedManager(commands.Cog):
         message already there instead: a restart changes nothing a member did, so it
         should not repost into every server. It falls back to a repost when the old
         message is gone or cannot be edited.
+
+        ``after_bump`` (only ``BumpHandler.handle_bump_success`` passes it) gives the
+        repost the detected crest; every other post carries the hourglass.
         """
         try:
             async with self._update_lock:
@@ -102,14 +110,23 @@ class TimerEmbedManager(commands.Cog):
                     # the bump.
                     if not pending.done() and pending.get_name() != _IN_PLACE_TASK:
                         in_place = False
+                    # And it is still the post right after that bump.
+                    if not pending.done() and pending.get_name() == _BUMP_REPOST_TASK:
+                        after_bump = True
                     pending.cancel()
 
+                if in_place:
+                    name = _IN_PLACE_TASK
+                elif after_bump:
+                    name = _BUMP_REPOST_TASK
+                else:
+                    name = _REPOST_TASK
                 task = asyncio.create_task(
                     self._delayed_update(
                         guild_id, channel_id, role_id, active_timers, expired_timers,
-                        in_place=in_place,
+                        in_place=in_place, after_bump=after_bump,
                     ),
-                    name=_IN_PLACE_TASK if in_place else _REPOST_TASK,
+                    name=name,
                 )
                 self._pending_updates[guild_id] = task
 
@@ -187,6 +204,7 @@ class TimerEmbedManager(commands.Cog):
         expired_timers: List[str],
         *,
         in_place: bool = False,
+        after_bump: bool = False,
     ):
         try:
             await asyncio.sleep(10)
@@ -221,7 +239,9 @@ class TimerEmbedManager(commands.Cog):
                 # The boot redraw: same message, new contents, nothing reposted.
                 try:
                     message = await channel.fetch_message(int(existing_msg_id))
-                    await message.edit(embed=embed)
+                    # No attachments= here: the message keeps the crest it was first
+                    # sent with, and nothing is uploaded again (utils/assets.py).
+                    await message.edit(embed=keep_art_on_edit(embed, message, DETECTED_ART, COUNTDOWN_ART))
                     logger.info(f"[{guild_id}] Updated timer embed message {existing_msg_id} in place")
                     return
                 except (discord.NotFound, ValueError, TypeError):
@@ -244,9 +264,12 @@ class TimerEmbedManager(commands.Cog):
                 except discord.HTTPException as e:
                     logger.warning(f"[{guild_id}] Failed to delete old timer message: {e}")
 
-            # Send new message
+            # Send new message (a new message, so its crest is a fresh upload; without
+            # Attach Files it is sent exactly as before, without the crest). Right after
+            # a detected bump it carries the detected crest, otherwise the hourglass.
             try:
-                message = await channel.send(embed=embed)
+                art = DETECTED_ART if after_bump else COUNTDOWN_ART
+                message = await send_with_art(channel, art, embed=embed)
                 # Save using config manager
                 await self.bot.guild_config_manager.set_value(guild_id, f"timer_message_{channel_id}", message.id)
                 logger.info(f"[{guild_id}] Sent new timer embed message {message.id}")

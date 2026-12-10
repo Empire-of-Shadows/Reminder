@@ -106,6 +106,7 @@ else to export.
 | View Channel, Send Messages | See the bump channel and post reminders. |
 | Embed Links | The live countdown. |
 | Read Message History | Re-reading a bump message that filled in late, and replacing the old countdown instead of stacking a new one. Without it both fail silently. |
+| Attach Files (optional) | The artwork on reminders, the countdown, the setup notices and `/help` pages. Without it everything is still posted, just without the pictures. |
 
 Pinging the bump role needs no extra permission, because the panel only accepts a mentionable
 role. The optional "create the role for me" button needs Manage Roles, which is not in the

@@ -19,8 +19,18 @@ from admin.views.privacy_panel import (
 from commands.help.help_content import DASHBOARD_URL
 from commands.privacy.privacy_actions import count_user_records, delete_user_data
 from storage.log import get_logger
+from utils.assets import PRIVACY_ART, reminder_asset
 
 logger = get_logger("PrivacyCog")
+
+
+def privacy_picture():
+    """The /privacy panel's picture: the shield crest, or None when the file is missing.
+
+    Resolved by the engine on every draw (``PrivacyPanelConfig.picture``), which also
+    handles Attach Files, DMs, upload refusal and upload-once itself.
+    """
+    return reminder_asset(PRIVACY_ART)
 
 
 class PrivacyCog(commands.Cog):
@@ -78,6 +88,7 @@ class PrivacyCog(commands.Cog):
             dashboard_url=f"{DASHBOARD_URL}/me/privacy",
             overview_extra=_overview_extra,
             delete_data=_delete_data,
+            picture=privacy_picture,
         )
 
     @app_commands.command(name="privacy", description="View what data is stored and redact your records")
