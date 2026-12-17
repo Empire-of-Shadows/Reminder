@@ -199,7 +199,35 @@ if docker images "$DASH_IMAGE" --format "{{.Repository}}:{{.Tag}}" 2>/dev/null |
     docker tag "$DASH_IMAGE" "$BACKUP_TAG_DASH" 2>/dev/null && echo "  Backed up $DASH_IMAGE" || echo "  Warning: Failed to backup $DASH_IMAGE"
 fi
 
-# Step 1: Graceful shutdown
+# Step 1: Build the new images while the old containers keep running.
+# A failed build (network, Dockerfile, upstream) must never take the bot down.
+echo ""
+echo "--- Building new images ---"
+
+BUILD_ARGS=""
+if [ "$NO_CACHE" = "1" ]; then
+    echo "Building (no cache)..."
+    BUILD_ARGS="--no-cache"
+fi
+
+if ! docker compose build $BUILD_ARGS; then
+    echo ""
+    echo "==== DEPLOYMENT FAILED: image build failed ===="
+    echo "The running containers were not touched."
+    # One image may have built before the other failed: point both tags back
+    # at the running version so a later start cannot mix old and new.
+    if docker images "$BACKUP_TAG_BOT" --format "{{.Repository}}:{{.Tag}}" 2>/dev/null | grep -q "$BACKUP_TAG_BOT"; then
+        docker tag "$BACKUP_TAG_BOT" "$BOT_IMAGE" 2>/dev/null || true
+        docker rmi "$BACKUP_TAG_BOT" 2>/dev/null || true
+    fi
+    if docker images "$BACKUP_TAG_DASH" --format "{{.Repository}}:{{.Tag}}" 2>/dev/null | grep -q "$BACKUP_TAG_DASH"; then
+        docker tag "$BACKUP_TAG_DASH" "$DASH_IMAGE" 2>/dev/null || true
+        docker rmi "$BACKUP_TAG_DASH" 2>/dev/null || true
+    fi
+    exit 1
+fi
+
+# Step 2: Graceful shutdown (only once the new images exist)
 echo ""
 echo "--- Stopping containers ---"
 
@@ -213,25 +241,12 @@ else
     echo "  No containers were running"
 fi
 
-# Step 2: Clean up old images
+# Step 3: Start the images built in step 1. The previous images stay under
+# their backup tags until the health checks pass (rollback restores them).
 echo ""
-echo "--- Cleaning up old images ---"
-docker rmi -f "$BOT_IMAGE" 2>/dev/null || echo "  No old $BOT_IMAGE to remove"
-docker rmi -f "$DASH_IMAGE" 2>/dev/null || echo "  No old $DASH_IMAGE to remove"
+echo "--- Starting containers ---"
 
-# Step 3: Build and start
-echo ""
-echo "--- Building and starting containers ---"
-
-if [ "$NO_CACHE" = "1" ]; then
-    echo "Building (no cache)..."
-    docker compose build --no-cache
-    BUILD_CMD="docker compose up -d"
-else
-    BUILD_CMD="docker compose up --build -d"
-fi
-
-if $BUILD_CMD; then
+if docker compose up -d --no-build; then
     echo ""
     echo "--- Waiting for health checks ---"
 
