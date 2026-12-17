@@ -229,6 +229,59 @@ async def _validate_like_the_panel(guild_id: int, before: GuildConfig, updates: 
             )
 
 
+async def _validate_switched_on(guild_id: int, before: GuildConfig, updates: dict) -> None:
+    """Refuse switching something on while the bot cannot use the STORED channel it needs.
+
+    The one exception to "changed values only" (fleet rule 2026-12-17), and the panel's
+    rule (``_validate_enabled_bots`` and the Show Timer Embed validator in
+    admin/settings/panel_configs.py): a channel is checked when it is picked, and a
+    permission taken away afterwards was only found out when a reminder or the countdown
+    silently stopped. Two switches:
+
+    - a bump bot newly added to Enabled Bots needs the Bump Channel;
+    - Show Timer Embed going from off to on needs the channel the countdown is posted
+      in: the Timers Channel, or the Bump Channel while none is set.
+
+    A channel this same save changes is left out (``_validate_like_the_panel`` already
+    judged it on its new value), an unset one is "not configured", and one that is gone
+    from a readable channel list is not a refusal. Lookups fail open, as for a changed
+    channel's permissions.
+    """
+    def _current(key: str) -> tuple[int, bool]:
+        """(the channel after this save, whether this save changed it)."""
+        stored = int(getattr(before, key) or 0)
+        if key in updates:
+            return int(updates[key] or 0), int(updates[key] or 0) != stored
+        return stored, False
+
+    wanted: list[str] = []
+    if "enabled_bots" in updates:
+        already = {str(b) for b in (before.enabled_bots or [])}
+        if any(b not in already for b in updates["enabled_bots"]):
+            wanted.append("bump_channel")
+    if updates.get("timers_message") and not before.timers_message:
+        wanted.append("timers_channel" if _current("timers_channel")[0] else "bump_channel")
+
+    present: set[str] | None = None
+    for key in dict.fromkeys(wanted):
+        channel_id, changed = _current(key)
+        if not channel_id or changed:
+            continue
+        if present is None:
+            present = {str(c["id"]) for c in await discord_cache.guild_channels_raw(str(guild_id))}
+        if present and str(channel_id) not in present:
+            continue  # deleted since it was picked
+        perms = await discord_cache.bot_channel_permissions(str(guild_id), str(channel_id))
+        missing = missing_permissions(perms, _CHANNEL_PERMS)
+        if missing:
+            raise HTTPException(
+                status_code=422,
+                detail=f"The bot is missing permissions in the {_CHANNEL_LABELS[key]}: "
+                       f"{', '.join(permission_label(m) for m in missing)}. Grant them in the "
+                       f"channel's settings, then save again.",
+            )
+
+
 def _coerce_id(value) -> int:
     """Parse an incoming ID (string/number/None) to an int; 0 means unset."""
     if value in (None, "", 0, "0"):
@@ -367,6 +420,7 @@ async def update_settings(
         # Membership first: nothing else is worth checking for a channel elsewhere.
         await _validate_guild_ids(guild_id, before, updates)
         await _validate_like_the_panel(guild_id, before, updates)
+        await _validate_switched_on(guild_id, before, updates)
         if not await gcm.set_values(guild_id, updates):
             raise HTTPException(status_code=500, detail="Failed to save settings")
         await _audit_changes(guild_id, session, before, updates)

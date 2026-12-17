@@ -26,6 +26,9 @@ from .panel_branding import PANEL_DESCRIPTION, PANEL_TITLE
 from ..views.panel_engine import PanelNode
 from ..views.base import with_support_line
 from ..actions.features import panel_roles_pair
+from ..permission_checks import (
+    feature_permission_problems, join_permission_problems, switch_on_validator,
+)
 from storage.config_manager import get_guild_config_manager
 from utils.holiday_art import holiday_art_enabled, set_holiday_art_enabled
 from storage.log import get_logger
@@ -266,11 +269,42 @@ async def _main_locked_children(guild_id: int) -> set[str]:
 # Core Setup
 # ─────────────────────────────────────────────────────────────────────────────
 
+# ── Switching something on re-checks the STORED channels (2026-12-17) ────────
+# A channel is checked when it is picked. Nothing looked again afterwards, so a
+# permission taken away later only showed in the log while reminders or the
+# countdown silently stopped. Reminders run with nobody watching, so:
+#   - the Core Setup page says what the bot is missing in the stored channels
+#     (enforce_permissions on a menu with no switch draws the note only);
+#   - ticking a bump bot is refused while the bot cannot use the Bump Channel;
+#   - switching the countdown on is refused while the bot cannot use the channel
+#     the countdown is posted in.
+# dashboard/routers/settings.py _validate_switched_on is the same rule.
+
+async def _validate_enabled_bots(guild: discord.Guild, values: list) -> str | None:
+    """Refuse ticking a bump bot while the bot is missing a permission in the
+    Bump Channel. Unticking, or saving the same bots, is never refused."""
+    already = set(await _get_enabled_bots(guild.id))
+    if not [v for v in values if str(v) not in already]:
+        return None
+    problems = await feature_permission_problems(SETUP_CONFIG.children["bump_channel"], guild)
+    return join_permission_problems(problems) or None
+
+
+async def _countdown_channel_problems(guild: discord.Guild) -> list[str]:
+    """What the bot is missing where the countdown is posted: the Timers Channel,
+    or the Bump Channel while none is set (embed_manager._resolve_timer_channel)."""
+    cm = await get_guild_config_manager()
+    config = await cm.get_config(guild.id)
+    key = "timers_channel" if config.timers_channel else "bump_channel"
+    return await feature_permission_problems(SETUP_CONFIG.children[key], guild)
+
+
 SETUP_CONFIG = PanelNode(
     key="setup",
     label="Core Setup",
     kind="menu",
     category_group="main",
+    enforce_permissions=True,
     description=(
         "A **Bump Channel** is required before reminders run. The **Bump Role** "
         "is optional."
@@ -468,6 +502,7 @@ BOTS_CONFIG = PanelNode(
             options=[(b, _bot_label(b)) for b in SUPPORTED_BOTS],
             get_values=_get_enabled_bots,
             set_values=_set_enabled_bots,
+            value_validator=_validate_enabled_bots,
             post_save_hook=lambda i, gid, vals: _reconcile_after_save(i, gid),
             min_values=0,
             max_values=len(SUPPORTED_BOTS),
@@ -533,6 +568,9 @@ MESSAGES_CONFIG = PanelNode(
             options=[("on", "On (Default)"), ("off", "Off")],
             get_values=_get_timers_message,
             set_values=_set_timers_message,
+            value_validator=switch_on_validator(
+                _get_timers_message, _countdown_channel_problems, on_value="on",
+            ),
             min_values=1,
             max_values=1,
         ),

@@ -3,6 +3,18 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-17 (missing permissions are caught before reminders go quiet)
+
+### Changed
+- **The Core Setup page now tells you when the bot has lost a permission.** If the bot can no
+  longer see, post or read history in your Bump Channel or Timers Channel, the page in
+  `/admin panel` says which permission is missing and in which channel. Before, reminders or
+  the countdown just stopped with no word to anyone.
+- **Switching a bump bot on is refused while the bot cannot use your Bump Channel**, and
+  **switching the countdown on is refused while it cannot use the channel the countdown is
+  posted in**. The message names the permission to grant. This works the same in the admin
+  panel and on the web dashboard. Switching something off is never refused.
+
 ## [Unreleased] - 2026-12-17 (holiday artwork on the dashboard)
 
 ### Added
