@@ -3,6 +3,22 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-17 (holiday artwork)
+
+### Added
+- **ImperialReminder dresses up for the holidays.** Every picture the bot sends now has a
+  Halloween, a Christmas and a New Year version, and they switch on by themselves: Halloween
+  for all of October, Christmas from December 1 to December 25, and New Year from December 26
+  to January 3. On January 4 the standard pictures come back. This covers the bump reminder,
+  the countdown, the "Bump Detected" setup notices, `/help` and the `/privacy` panel. A
+  countdown that is already posted keeps its picture until it is next reposted.
+- **The bot's profile picture and banner change with the holidays too.** They follow the same
+  dates, in every server at once.
+- **Admins can switch holiday pictures off.** `/admin panel` has a new **Holiday Artwork**
+  entry. Set it to Off and your server keeps the standard pictures all year. It is on by
+  default. The bot's own profile picture and banner are the same in every server, so they
+  still change.
+
 ## [Unreleased] - 2026-12-16 (artwork without the ring)
 
 ### Changed

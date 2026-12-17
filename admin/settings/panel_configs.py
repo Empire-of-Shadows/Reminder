@@ -27,6 +27,7 @@ from ..views.panel_engine import PanelNode
 from ..views.base import with_support_line
 from ..actions.features import panel_roles_pair
 from storage.config_manager import get_guild_config_manager
+from utils.holiday_art import holiday_art_enabled, set_holiday_art_enabled
 from storage.log import get_logger
 from storage.sub_systems.bump_config import (
     BOT_DISPLAY_NAMES,
@@ -563,6 +564,47 @@ ACCESS_ROLES_CONFIG.category_group = "main"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Holiday artwork
+# ─────────────────────────────────────────────────────────────────────────────
+# The per-server switch for the holiday versions of the bot's pictures
+# (utils/holiday_art.py). A top-level leaf, so ``blurb`` is its dashboard select option
+# (100-char cap). Not locked behind Core Setup: /help and /privacy carry pictures on a
+# server that has set nothing up.
+
+async def _get_holiday_art(guild_id: int) -> list:
+    return ["true" if await holiday_art_enabled(guild_id) else "false"]
+
+
+async def _set_holiday_art(guild_id: int, values: list) -> bool:
+    enabled = values[0] == "true" if values else True
+    return await set_holiday_art_enabled(guild_id, enabled)
+
+
+async def _holiday_art_customized(guild_id: int) -> bool:
+    return not await holiday_art_enabled(guild_id)
+
+
+HOLIDAY_ART_CONFIG = PanelNode(
+    key="holiday_art",
+    label="Holiday Artwork",
+    kind="option_select",
+    blurb="Show Halloween, Christmas and New Year pictures on their dates.",
+    description=(
+        "My pictures change for the holidays: Halloween all of October, Christmas "
+        "from December 1 to 25, and New Year from December 26 to January 3. "
+        "Choose **Off** to keep the standard pictures all year in this server."
+    ),
+    options=[("true", "On"), ("false", "Off")],
+    get_values=_get_holiday_art,
+    set_values=_set_holiday_art,
+    is_customized=_holiday_art_customized,
+    min_values=1,
+    max_values=1,
+    category_group="main",
+)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Top-level panel tree
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -580,6 +622,7 @@ MAIN_PANEL = PanelNode(
         # ── Main Configurations ───────────────────────────────────────
         "setup": SETUP_CONFIG,
         "panel_access_roles": ACCESS_ROLES_CONFIG,
+        "holiday_art": HOLIDAY_ART_CONFIG,
 
         # ── Feature Configurations ────────────────────────────────────
         "bots": BOTS_CONFIG,

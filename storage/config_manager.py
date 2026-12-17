@@ -73,6 +73,9 @@ class GuildConfig:
     timers_channel: int = 0
     timers_message: bool = True
     custom_message: str = ""
+    # Holiday versions of the bot's pictures on their dates (utils/holiday_art.py). On
+    # unless an admin switched it off in the panel; a stored doc without the key reads on.
+    holiday_art_enabled: bool = True
     # Canonical panel-role config (roles.admin_role_ids), consumed by the
     # dashboard and the admin panel to gate access.
     roles: Dict[str, Any] = field(default_factory=_default_roles)
@@ -93,6 +96,7 @@ class GuildConfig:
             "timers_channel": self.timers_channel,
             "timers_message": self.timers_message,
             "custom_message": self.custom_message,
+            "holiday_art_enabled": self.holiday_art_enabled,
             "roles": self.roles,
             "bot_delay": self.bot_delay,
             "timestamps": self.timestamps,
@@ -119,6 +123,7 @@ class GuildConfig:
             # The leave tombstone (Features/core/guild_retention.py) is not a setting:
             # kept out of extra_data so no settings write or page ever carries it.
             "pending_purge_at",
+            "holiday_art_enabled",
         }
         extra_data = {k: v for k, v in data.items() if k not in standard_keys}
 
@@ -130,6 +135,7 @@ class GuildConfig:
             timers_channel=data.get("timers_channel", 0),
             timers_message=data.get("timers_message", True),
             custom_message=data.get("custom_message", ""),
+            holiday_art_enabled=bool(data.get("holiday_art_enabled", True)),
             roles=_normalize_roles(data.get("roles")),
             bot_delay=data.get("bot_delay", _default_bot_delay()),
             timestamps=data.get("timestamps", _default_timestamps()),

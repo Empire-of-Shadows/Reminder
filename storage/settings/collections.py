@@ -87,6 +87,17 @@ COLLECTIONS: dict[str, CollectionConfig] = {
             IndexModel([("present", 1)], name="guild_directory_present_idx"),
         ],
     ),
+    # What Features/profile_art.py last applied as the bot's own avatar and banner
+    # (2026-12-17): one document per Discord application, so a restart does not upload the
+    # same pictures again. Holds no server and no member data. New, no migration.
+    "profile_art": CollectionConfig(
+        name="ProfileArt",
+        database=REMINDER_DB,
+        connection="primary",
+        indexes=[
+            IndexModel([("application_id", 1)], unique=True, name="profile_art_application_id_uq"),
+        ],
+    ),
 }
 
 

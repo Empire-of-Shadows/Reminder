@@ -7,6 +7,10 @@ navigation, a dashboard link, and a close button. Each select interaction
 builds a fresh view and edits the original message, matching the admin panel
 pattern. Category content lives in help_content.py.
 
+A page's crest is the server's version of it (utils/holiday_art.py): the holiday's
+picture on its dates unless the server switched Holiday Artwork off, asked for when
+/help opens and again on every category pick, and sent under the standard file name.
+
 Deliberately NOT behind ``setup_gatekeeper.check_or_notify``: this bot's help is
 what explains how to finish setup, so it has to work on an unconfigured guild.
 """
@@ -21,6 +25,8 @@ from discord.ext import commands
 from storage.log import get_logger
 
 from Features.interaction_errors import SupportAwareViewMixin
+from utils.assets import art_path
+from utils.holiday_art import holiday_for_guild
 from commands.help.help_content import (
     CATEGORIES,
     CATEGORY_ORDER,
@@ -74,10 +80,13 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
         current_key: str = DEFAULT_CATEGORY,
         can_attach: bool = True,
         timeout: float = 300.0,
+        holiday: str | None = None,
     ):
         super().__init__(timeout=timeout)
         self.bot = bot
         self.is_admin = is_admin
+        # The holiday whose version of the page crest this server is shown, or None.
+        self.holiday = holiday
         category = CATEGORIES.get(current_key)
         if category is None or (category.admin_only and not is_admin):
             current_key = DEFAULT_CATEGORY
@@ -100,7 +109,10 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
         if category.thumbnail and self.can_attach:
             media = f"attachment://{category.thumbnail}"
             self.files = [
-                discord.File(ASSETS_DIR / category.thumbnail, filename=category.thumbnail)
+                discord.File(
+                    art_path(category.thumbnail, self.holiday) or ASSETS_DIR / category.thumbnail,
+                    filename=category.thumbnail,
+                )
             ]
         else:
             media = str(self.bot.user.display_avatar.url)
@@ -153,6 +165,7 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
             current_key=selected,
             can_attach=can_attach_files(interaction),
             timeout=self.timeout or 300.0,
+            holiday=await holiday_for_guild(getattr(interaction, "guild_id", None)),
         )
         await interaction.response.edit_message(
             view=refreshed, attachments=refreshed.files
@@ -194,7 +207,10 @@ class HelpCommands(commands.Cog):
     async def help(self, interaction: discord.Interaction):
         try:
             is_admin = await has_panel_access(interaction.user, interaction.guild)
-            view = ReminderHelpView(self.bot, is_admin, can_attach=can_attach_files(interaction))
+            view = ReminderHelpView(
+                self.bot, is_admin, can_attach=can_attach_files(interaction),
+                holiday=await holiday_for_guild(getattr(interaction, "guild_id", None)),
+            )
             await interaction.response.send_message(
                 view=view, files=view.files, ephemeral=True
             )

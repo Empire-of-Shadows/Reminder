@@ -19,6 +19,15 @@ The art is decoration, so it never costs a message:
 Placement follows ``/help``: every reminder image is a square crest, so on an embed it
 is the thumbnail. The reminder ping is plain text, which has no thumbnail slot, so its
 crest is attached under the text.
+
+Holiday versions (2026-12-17): every picture has a Halloween, Christmas and New Year
+version at ``assets/holidays/<holiday>/<the standard path>``, same file name. Which one a
+server is shown is ``utils/holiday_art.holiday_for_guild`` (the calendar, unless the
+server switched Holiday Artwork off in the admin panel). ``send_with_art`` asks for the
+server of the channel it sends to, so no caller passes anything. A holiday file that is
+missing falls back to the standard picture, and the file is always sent under its
+standard name, which is what ``keep_art_on_edit`` matches on: a countdown posted with a
+holiday crest keeps that crest when it is edited in place.
 """
 
 from __future__ import annotations
@@ -29,11 +38,15 @@ from typing import Optional
 import discord
 
 from storage.log import get_logger
+from utils.holiday_art import holiday_for_guild
 
 logger = get_logger("ReminderArt")
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
-REMINDERS_DIR = ASSETS_DIR / "reminders"
+REMINDERS_FOLDER = "reminders"
+REMINDERS_DIR = ASSETS_DIR / REMINDERS_FOLDER
+#: Holiday versions live at ``assets/holidays/<holiday>/<the standard path>``.
+HOLIDAYS_FOLDER = "holidays"
 
 # Which crest goes on which message.
 REMINDER_ART = "bump_ready.gif"       # "time to bump again" ping (handler._delayed_send)
@@ -43,14 +56,33 @@ SETUP_ART = "bump_setup.png"          # the two "Bump Detected" setup notices (h
 PRIVACY_ART = "privacy_shield.png"    # the /privacy panel (engine picture slot, privacy_cog)
 
 
-def reminder_asset(filename: str) -> Optional[Path]:
+def art_path(relative: str, holiday: Optional[str] = None) -> Optional[Path]:
+    """The file for a picture named by its path under ``assets/`` (``help_overview.gif``,
+    ``avatars/bot-avatar.gif``): the holiday's version when ``holiday`` is given and that
+    file exists, else the standard one, else None."""
+    if holiday:
+        seasonal = ASSETS_DIR / HOLIDAYS_FOLDER / holiday / relative
+        if seasonal.is_file():
+            return seasonal
+    path = ASSETS_DIR / relative
+    return path if path.is_file() else None
+
+
+def reminder_asset(filename: str, holiday: Optional[str] = None) -> Optional[Path]:
+    """A crest under ``assets/reminders/``: the holiday's version when ``holiday`` is given
+    and that file exists, else the standard one, else None."""
+    if holiday:
+        seasonal = ASSETS_DIR / HOLIDAYS_FOLDER / holiday / REMINDERS_FOLDER / filename
+        if seasonal.is_file():
+            return seasonal
     path = REMINDERS_DIR / filename
     return path if path.is_file() else None
 
 
-def reminder_file(filename: str) -> Optional[discord.File]:
-    """A new ``discord.File`` for this crest, or None when it is missing or unreadable."""
-    path = reminder_asset(filename)
+def reminder_file(filename: str, holiday: Optional[str] = None) -> Optional[discord.File]:
+    """A new ``discord.File`` for this crest (the holiday's version when there is one,
+    under the standard file name), or None when it is missing or unreadable."""
+    path = reminder_asset(filename, holiday)
     if path is None:
         return None
     try:
@@ -108,10 +140,16 @@ async def send_with_art(channel, filename: str, *args, embed: Optional[discord.E
 
     With an embed the crest is its thumbnail; without one it is attached under the
     text. Every fallback sends the original arguments unchanged. Returns the message.
+
+    The crest is the version the channel's server is shown (``holiday_for_guild``): the
+    holiday's on its dates, unless that server switched Holiday Artwork off.
     """
     if embed is not None:
         kwargs["embed"] = embed
-    file = reminder_file(filename) if can_attach_in(channel) else None
+    file = None
+    if can_attach_in(channel):
+        server_id = getattr(getattr(channel, "guild", None), "id", None)
+        file = reminder_file(filename, await holiday_for_guild(server_id))
     if file is None:
         return await channel.send(*args, **kwargs)
     art_kwargs = dict(kwargs)

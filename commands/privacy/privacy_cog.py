@@ -20,17 +20,20 @@ from commands.help.help_content import DASHBOARD_URL
 from commands.privacy.privacy_actions import count_user_records, delete_user_data
 from storage.log import get_logger
 from utils.assets import PRIVACY_ART, reminder_asset
+from utils.holiday_art import holiday_for_guild
 
 logger = get_logger("PrivacyCog")
 
 
-def privacy_picture():
-    """The /privacy panel's picture: the shield crest, or None when the file is missing.
+async def privacy_picture(guild_id=None):
+    """The /privacy panel's picture: the shield crest in the version the server it is
+    drawn in is shown (holiday artwork, ``utils/holiday_art.py``), or None when the file
+    is missing.
 
-    Resolved by the engine on every draw (``PrivacyPanelConfig.picture``), which also
-    handles Attach Files, DMs, upload refusal and upload-once itself.
+    Resolved by the engine on every draw (``PrivacyPanelConfig.picture``), which hands it
+    the server id and also handles Attach Files, DMs, upload refusal and upload-once itself.
     """
-    return reminder_asset(PRIVACY_ART)
+    return reminder_asset(PRIVACY_ART, await holiday_for_guild(guild_id))
 
 
 class PrivacyCog(commands.Cog):
