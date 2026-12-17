@@ -117,7 +117,7 @@ Every picture has a Halloween, Christmas and New Year version at `assets/holiday
 - `/privacy`: `privacy_picture` is now an ASYNC callable taking the server id; the vendored admin engine hands it the server through `resolve_picture_for(source, interaction)`.
 - The test suite pins "now" to the standard set in `conftest.py`, so it does not change with the date it runs on. Pinned by `test_holiday_art.py`.
 
-**The bot's own avatar and banner follow the same calendar** (`Features/profile_art.py`), for every server at once: a profile is not per server, so the switch plays no part. The cog checks at start and hourly and calls `bot.user.edit` ONLY when the wanted files' content hashes differ from what it last applied, stored per application in `ImperialReminder.ProfileArt` (registry key `profile_art`, no server or member data, no migration), never in memory: Discord allows only a few profile changes an hour, and a restart must not upload again. GIFs first, the PNGs once if Discord answers 4xx; any failure records nothing and the next check retries; an unreadable record leaves the profile alone. A picture uploaded by hand in the Developer Portal stays until the wanted set next changes. The record is keyed by application id, so a dev application never touches production's record. `HOLIDAY_PROFILE_ART=off` in `docker/.env` stops the cog touching the profile. Dashboard favicons are not switched. Pinned by `test_profile_art.py`.
+**The bot's own avatar and banner follow the same calendar** (`Features/profile_art.py`), for every server at once: a profile is not per server, so the switch plays no part. The cog checks at start and hourly and calls `bot.user.edit` ONLY when the wanted files' content hashes differ from what it last applied, stored per application in `ImperialReminder.ProfileArt` (registry key `profile_art`, no server or member data, no migration), never in memory: Discord allows only a few profile changes an hour, and a restart must not upload again. GIFs first, the PNGs once if Discord answers 4xx; any failure records nothing and the next check retries; an unreadable record leaves the profile alone. A picture uploaded by hand in the Developer Portal stays until the wanted set next changes. The record is keyed by application id, so a dev application never touches production's record. `HOLIDAY_PROFILE_ART=off` in `docker/.env` stops the cog touching the profile. The dashboard's favicon and bot avatar follow the same calendar (see below). Pinned by `test_profile_art.py`.
 
 ### Leaving a server: 48 hour tombstone, then purge (`Features/core/guild_retention.py`, owner decisions 2026-12-09)
 
@@ -202,3 +202,15 @@ Dashboard: `GATEKEEPER_CLIENT_ID/SECRET`, `GATEKEEPER_REDIRECT_URI`, `DASHBOARD_
 3. `/admin panel` -> Core Setup -> set bump channel (role optional); trigger a real bump; verify `Timer started: {guild_id}:{channel_id}:bump:{bot_name}`.
 4. `python -m dashboard.app`; `curl http://localhost:54014/health`.
 5. Sync-tool checks: all four `--check --bot reminder` green; dashboard `npm run build` passes.
+
+### Holiday favicon and avatar on the dashboard (`dashboard/holiday_brand.py`, 2026-12-17)
+
+The pages link fixed addresses (`/favicon.png`, `/favicon.ico`, `/brand/bot-avatar.svg`, `/brand/bot-avatar.png`); on a holiday `spa_fallback` in `dashboard/app.py`
+answers them with the file from `assets/holidays/<holiday>/` (`favicons/` and
+`avatars/bot-avatar-transparent.svg`), so nothing in the frontend changes and no rebuild is
+needed. Same calendar as the bot (`utils.holiday_art.current_holiday`), no per-server switch: a favicon
+is one picture for the site. Those addresses are always sent `Cache-Control: no-cache`, on a
+holiday and off one, or the change would wait out a browser's cache. Off a holiday, a missing
+file or a failing calendar serves the standard file as before. The other brand marks have no
+holiday versions and do not switch. The calendar needs `pytz` in whichever requirements file
+`docker/Dockerfile.dashboard` installs. Pinned by `test_dashboard_holiday_brand.py`.

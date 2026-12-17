@@ -18,6 +18,7 @@ from dashboard._engine.auth.session import (
     ensure_session_ttl_index,
 )
 from dashboard.config import CORS_ORIGINS, IS_PRODUCTION
+from dashboard.holiday_brand import SEASONAL_CACHE_CONTROL, is_seasonal_path, seasonal_file
 from dashboard._engine.rate_limit import rate_limit_middleware
 from dashboard._engine.auth.oauth import router as auth_router
 from dashboard.routers.audit_log import router as audit_log_router
@@ -222,10 +223,19 @@ if os.path.isdir(_frontend_dist):
 @app.get("/{path:path}")
 async def spa_fallback(request: Request, path: str):
     if path and ".." not in path:
+        # The favicon and the bot avatar follow the holiday calendar under their fixed
+        # addresses (dashboard/holiday_brand.py); a browser must ask again before reusing
+        # its copy, on a holiday and off one, or the change would wait out its cache.
+        seasonal = is_seasonal_path(path)
+        headers = {"Cache-Control": SEASONAL_CACHE_CONTROL} if seasonal else None
+        if seasonal:
+            holiday_file = seasonal_file(path)
+            if holiday_file is not None:
+                return FileResponse(holiday_file, headers=headers)
         for root in (_frontend_dist, _frontend_public):
             candidate = os.path.normpath(os.path.join(root, path))
             if candidate.startswith(root) and os.path.isfile(candidate):
-                return FileResponse(candidate)
+                return FileResponse(candidate, headers=headers)
     if os.path.isfile(_index_html):
         return FileResponse(_index_html)
     return {"error": "Frontend not built. Run: cd dashboard/frontend && npm run build"}
