@@ -213,6 +213,5 @@ answers them with the file from `assets/holidays/<holiday>/` (`favicons/` and
 needed. Same calendar as the bot (`utils.holiday_art.current_holiday`), no per-server switch: a favicon
 is one picture for the site. Those addresses are always sent `Cache-Control: no-cache`, on a
 holiday and off one, or the change would wait out a browser's cache. Off a holiday, a missing
-file or a failing calendar serves the standard file as before. The other brand marks have no
-holiday versions and do not switch. The calendar needs `pytz` in whichever requirements file
+file or a failing calendar serves the standard file as before. The Empire emblem (`/brand/logo-mark.png`) switches the same way, from `avatars/empire-hub.png` in each holiday folder (the art library's Empire hub avatar at 512 px, the file the main site uses). The remaining brand marks (`wordmark.svg`, `artifact-*`) have no holiday versions and do not switch. The calendar needs `pytz` in whichever requirements file
 `docker/Dockerfile.dashboard` installs. Pinned by `test_dashboard_holiday_brand.py`.

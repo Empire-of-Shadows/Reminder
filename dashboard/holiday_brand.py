@@ -1,4 +1,4 @@
-"""Holiday versions of the dashboard's own favicon and bot avatar.
+"""Holiday versions of the dashboard's own favicon, bot avatar and Empire emblem.
 
 The pages link fixed paths (``/favicon.png``, ``/brand/bot-avatar.svg`` and so on), built
 into the frontend. On a holiday the backend answers those same paths with the holiday's
@@ -37,6 +37,9 @@ SEASONAL_PATHS: Dict[str, str] = {
     "favicon.ico": "favicons/favicon.ico",
     "brand/bot-avatar.svg": "avatars/bot-avatar-transparent.svg",
     "brand/bot-avatar.png": "avatars/bot-avatar-transparent.svg",
+    # The Empire emblem (the hub icon on the settings page). Its holiday versions are
+    # the art library's Empire hub avatar at 512 px, the same files the main site uses.
+    "brand/logo-mark.png": "avatars/empire-hub.png",
 }
 
 # These pictures change with the date under an unchanged address, so a browser must ask
