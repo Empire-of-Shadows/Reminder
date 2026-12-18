@@ -3,6 +3,15 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-17 (redrawn avatar, banner and tab icon)
+
+### Changed
+- **The slowly turning dashed ring around ImperialReminder's avatar now loops smoothly** instead of
+  skipping once a cycle, in the everyday picture and in all three holiday versions.
+- **ImperialReminder's still pictures now match its animation.** The avatar, the banner, the dashboard's
+  browser tab icon and the picture in the dashboard header are taken from the middle of the
+  animation, and the animated avatar starts on that same picture.
+
 ## [Unreleased] - 2026-12-17 (missing permissions are caught before reminders go quiet)
 
 ### Changed
