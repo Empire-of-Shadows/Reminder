@@ -21,6 +21,18 @@ logger = get_logger("PrivacyActions")
 AUDIT_COLLECTION = "audit_log"
 REDACTED_NAME = "[redacted]"
 
+# The identity fields redaction rewrites, and what each becomes. A matched
+# entry is redacted in ONE write that sets every one of these it carries (and
+# never adds one it lacks), so a run that stops part way leaves each entry
+# either fully redacted or untouched, and an untouched entry still names the
+# member, so a retry finds it.
+_IDENTITY_FIELDS: tuple[tuple[str, Any], ...] = (
+    ("user_id", None),
+    ("actor_id", None),
+    ("actor_name", REDACTED_NAME),
+    ("details.actor_name", REDACTED_NAME),
+)
+
 
 def _both_forms(value: int | str) -> list[Any]:
     forms: list[Any] = [str(value)]
@@ -37,6 +49,17 @@ def _audit_filter(user_id: int, guild_id: int | None) -> dict[str, Any]:
     if guild_id is None:
         return actor
     return {"$and": [actor, {"guild_id": {"$in": _both_forms(guild_id)}}]}
+
+
+def _has_field(doc: dict[str, Any], dotted: str) -> bool:
+    """Whether ``doc`` carries the (possibly dotted) field, null values included,
+    the way Mongo's ``$exists: true`` reads it on a plain subdocument."""
+    node: Any = doc
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return False
+        node = node[part]
+    return True
 
 
 async def count_user_records(
@@ -68,26 +91,31 @@ async def delete_user_data(
 
     audit = db_manager.get_collection_manager(AUDIT_COLLECTION)
     matches = await audit.find_many(
-        _audit_filter(user_id, guild_id), projection={"_id": 1}
+        _audit_filter(user_id, guild_id),
+        projection={"_id": 1, **{field: 1 for field, _ in _IDENTITY_FIELDS}},
     )
     ids = [d["_id"] for d in matches]
     if not ids:
         return {"audit_log_entries": 0}
 
-    await audit.update_many(
-        {"_id": {"$in": ids}},
-        {"$set": {"redacted_at": datetime.now(timezone.utc)}},
-    )
-    for field, value in (
-        ("user_id", None),
-        ("actor_id", None),
-        ("actor_name", REDACTED_NAME),
-        ("details.actor_name", REDACTED_NAME),
-    ):
-        await audit.update_many(
-            {"_id": {"$in": ids}, field: {"$exists": True}},
-            {"$set": {field: value}},
-        )
+    # One write per shape (which identity fields an entry carries), each setting
+    # all of that shape's fields plus ``redacted_at`` together. Every entry is in
+    # exactly one shape, so each entry gets exactly one atomic write. The shape is
+    # repeated in the filter, so an entry whose fields changed since the read is
+    # left untouched rather than given a field it lacks.
+    redacted_at = datetime.now(timezone.utc)
+    shapes: dict[tuple[bool, ...], list[Any]] = {}
+    for doc in matches:
+        shape = tuple(_has_field(doc, field) for field, _ in _IDENTITY_FIELDS)
+        shapes.setdefault(shape, []).append(doc["_id"])
+    for shape, shape_ids in shapes.items():
+        flt: dict[str, Any] = {"_id": {"$in": shape_ids}}
+        fields: dict[str, Any] = {"redacted_at": redacted_at}
+        for (field, value), present in zip(_IDENTITY_FIELDS, shape):
+            flt[field] = {"$exists": present}
+            if present:
+                fields[field] = value
+        await audit.update_many(flt, {"$set": fields})
 
     logger.info(
         f"Redacted {len(ids)} audit log entries for user {user_id} (guild={guild_id})"

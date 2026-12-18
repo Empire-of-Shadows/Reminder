@@ -3,6 +3,20 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-17 (the /privacy panel)
+
+### Fixed
+- **Deleting your data with `/privacy` no longer says "Deletion Failed" after it worked.** If
+  the panel could not show the result (for example because it had already closed), your data
+  was still removed, but the panel told you the deletion failed and to try again.
+- **The `/privacy` panel answers more reliably when the bot is busy.** Opening it, switching
+  tabs and flipping a privacy switch are answered straight away, so they no longer fail with
+  "This interaction failed" when loading or saving your choices takes a moment.
+- **An interrupted data deletion can always be finished by trying again.** Deleting your data
+  (with `/privacy` or on the dashboard's privacy page) now removes your name and Discord ID from
+  each settings-change record in one step. Before, if the deletion stopped part way, some records
+  could keep your name while no longer counting as yours, so trying again could not reach them.
+
 ## [Unreleased] - 2026-12-17 (redrawn avatar, banner and tab icon)
 
 ### Changed
