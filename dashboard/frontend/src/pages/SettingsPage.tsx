@@ -291,6 +291,8 @@ export default function SettingsPage() {
   const [savingSlug, setSavingSlug] = useState<Slug | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  // What the last save had to say besides "saved" (shown with it, never instead).
+  const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [pendingSlug, setPendingSlug] = useState<Slug | null>(null);
 
@@ -393,7 +395,11 @@ export default function SettingsPage() {
     setError(null);
     setSaved(null);
     try {
-      const updated = await api.saveSettings(guildId, sectionPatch(target, settings));
+      // `warnings` is not a setting: kept out of the saved baseline and the draft.
+      const { warnings = [], ...updated } = await api.saveSettings(
+        guildId,
+        sectionPatch(target, settings),
+      );
       // The reply is the canonical whole config, so it becomes the new saved
       // baseline. Only this section's keys are merged into the draft, which is
       // what keeps unsaved edits elsewhere on the page intact.
@@ -406,6 +412,7 @@ export default function SettingsPage() {
         }
         return merged;
       });
+      setSaveWarnings(warnings);
       setSaved(RAIL_ITEMS.find((i) => i.slug === target)?.title ?? "Settings");
     } catch (e) {
       setError(formatError(e));
@@ -476,8 +483,14 @@ export default function SettingsPage() {
           </div>
         )}
         {saved && (
-          <div className="alert success" role="status" style={{ marginTop: 16 }}>
-            {saved} saved.
+          // A save can go through and still have something to say (a bump role
+          // Discord will not ping yet): shown with the confirmation, never instead.
+          <div
+            className={`alert ${saveWarnings.length ? "warning" : "success"}`}
+            role="status"
+            style={{ marginTop: 16 }}
+          >
+            {saved} saved.{saveWarnings.length ? ` ${saveWarnings.join(" ")}` : ""}
           </div>
         )}
 

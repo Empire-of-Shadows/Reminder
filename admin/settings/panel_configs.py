@@ -92,9 +92,10 @@ async def _clear_role(guild_id: int) -> bool:
 async def _create_bump_role(guild, name: str, actor):
     """Create Role for Bump Role: a role the reminder can actually ping.
 
-    Discord creates roles unmentionable, which the validator below refuses, so the
-    engine's default create-then-save could never save a bump role. This creates
-    it mentionable and saves it. Engine contract (``PanelNode.create_entity``):
+    Discord creates roles unmentionable, which the reminder could only ping while
+    the bot holds Mention Everyone, so this creates it mentionable and saves it (no
+    ping warning is ever due for it; the engine runs no post-save hook after a
+    ``create_entity``). Engine contract (``PanelNode.create_entity``):
     async (guild, name, actor) -> (entity | None, error | None); owns persistence.
     """
     try:
@@ -122,9 +123,14 @@ async def _bump_role_validator(guild, values) -> str | None:
     with a per-send AllowedMentions that allows only the configured role
     (handler.py `_delayed_send`). Discord then delivers no ping at all - while
     the text still renders - when the role is @everyone (stripped by
-    `everyone=False`), integration-managed, not mentionable, or gone. Every one
-    of those saves cleanly and then reminds nobody, with no error anywhere, so
-    the pick is refused at save time instead.
+    `everyone=False`), integration-managed, or gone. Each of those would save
+    cleanly and then remind nobody, with no error anywhere, so the pick is
+    refused at save time instead.
+
+    A role that is merely NOT MENTIONABLE is saved (owner ruling 2026-12-20,
+    replacing the refusal): Discord pings it when the bot holds Mention Everyone,
+    so it is a warning after the save, not a refusal
+    (``_warn_unpingable_bump_role``).
 
     Hierarchy is deliberately NOT checked (see the node comment): the bot only
     mentions this role, it never assigns it.
@@ -152,16 +158,65 @@ async def _bump_role_validator(guild, values) -> str | None:
                 f"nobody.\n\nPick a normal, mentionable role instead."
             )
 
-        if not role.mentionable:
-            return (
-                f"**@{role.name}** is not mentionable, so the reminder would "
-                f"print the role name as plain text and ping nobody.\n\n"
-                f"Turn on **Allow anyone to @mention this role** in Server "
-                f"Settings > Roles > @{role.name}, or pick a role that already "
-                f"has that turned on."
-            )
-
     return None
+
+
+# The role is saved either way; what can fail silently is the PING. Discord only
+# pings a role for the bot when the role is mentionable by everyone, or when the
+# bot holds Mention Everyone where it posts (the Bump Channel). Reminders go out
+# with nobody watching, so the save is the one moment an admin can be told. The
+# dashboard says the same on its save (``_bump_role_ping_warning`` in
+# dashboard/routers/settings.py). TheCodex's WYR ping role is the model.
+def bump_role_ping_warning(guild: discord.Guild, role_id, channel_id) -> str | None:
+    """The warning for a bump role the reminder would not ping, or None.
+
+    Inputs:
+        guild:      Guild the role belongs to.
+        role_id:    The picked role.
+        channel_id: The stored Bump Channel, or None/0 when none is set yet (the
+                    bot's server-wide permissions are read instead).
+    Anything that cannot be read gives no warning.
+    """
+    try:
+        role = guild.get_role(int(role_id))
+    except (TypeError, ValueError):
+        return None
+    if role is None or role.mentionable:
+        return None
+    me = getattr(guild, "me", None)
+    if me is None:
+        return None
+    channel = None
+    if channel_id:
+        try:
+            channel = guild.get_channel(int(channel_id))
+        except (TypeError, ValueError):
+            channel = None
+    perms = channel.permissions_for(me) if channel else me.guild_permissions
+    if getattr(perms, "mention_everyone", False):
+        return None
+    name = discord.utils.escape_markdown(role.name)
+    return (
+        # A list takes a single newline before and after it (Discord adds the gap).
+        f"**@{name}** was saved, but the bump reminder will not ping it yet. "
+        f"Do one of these:\n"
+        f"- Allow anyone to mention the role: Server Settings > Roles > {name}, and "
+        f"switch on **Allow anyone to @mention this role**.\n"
+        f"- Allow the bot to mention all roles: give it **Mention @everyone, @here, "
+        f"and All Roles** in the bump channel."
+    )
+
+
+async def _warn_unpingable_bump_role(interaction, guild_id: int, selected_values: list) -> None:
+    """Bump Role post-save hook: say so when the saved role will not be pinged."""
+    guild = getattr(interaction, "guild", None)
+    if guild is None or not selected_values:
+        return
+    cm = await get_guild_config_manager()
+    config = await cm.get_config(guild_id)
+    warning = bump_role_ping_warning(guild, selected_values[0], config.bump_channel)
+    if warning:
+        await interaction.followup.send(warning, ephemeral=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -347,22 +402,25 @@ SETUP_CONFIG = PanelNode(
         # this role in reminders - it never assigns or edits it - and the hierarchy
         # rule would wrongly reject above-bot roles an admin may want pinged. What
         # the pick does have to be is PINGABLE, which is what the value_validator
-        # guards instead (_bump_role_validator).
+        # guards instead (_bump_role_validator), with a warning after the save when
+        # Discord would not deliver the ping (_warn_unpingable_bump_role).
         "bump_role": PanelNode(
             key="bump_role",
             label="Bump Role",
             kind="role_select",
-            # _bump_role_validator above refuses @everyone, integration-managed and
-            # non-mentionable roles. Optional (owner ruling 2026-12-04): Clear removes
-            # it and reminders are then posted without a ping.
+            # _bump_role_validator above refuses @everyone and integration-managed
+            # roles. A non-mentionable role is saved, with a warning when the bot also
+            # lacks Mention Everyone (owner ruling 2026-12-20). Optional (owner ruling
+            # 2026-12-04): Clear removes it and reminders are then posted without a ping.
             description=(
-                "Optional (no role = no ping). Must be mentionable; @everyone and "
-                "integration roles are refused."
+                "Optional (no role = no ping). @everyone and integration roles are "
+                "refused."
             ),
             get_values=_get_role,
             set_values=_set_role,
             clear_values=_clear_role,
             value_validator=_bump_role_validator,
+            post_save_hook=_warn_unpingable_bump_role,
             create_entity=_create_bump_role,
             min_values=1,
             max_values=1,

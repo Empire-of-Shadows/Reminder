@@ -14,6 +14,27 @@ For the technical, commit-level history, see git.
 - **The dashboard no longer lets in someone who is not in the server.** In a server where
   everyone holds Manage Server, a person who had left (or never joined) could still open that
   server's settings on the dashboard. They are now refused.
+- **Saving on the dashboard checks your access with Discord right then.** Before, a save could
+  rely on an answer up to a minute old, so someone who had just lost admin access, or lost
+  Manage Server, could still save one more change. The same goes for changing who can manage
+  the bot.
+- **`/help` checks your access each time you pick a page.** The Admin page is shown only while
+  you can still open the admin panel, and if your access cannot be checked you get the member
+  pages instead of the Admin page.
+- **The dashboard refuses a new role it cannot check.** When Discord does not answer with the
+  server's role list, picking a new Bump Role or adding a Panel Access role now says to try
+  again in a moment, instead of saving a role nobody could check.
+- **The dashboard notices a server you just added the bot to.** Come back to the tab after
+  inviting the bot and the server shows up ready to set up, without reloading the page or
+  waiting up to five minutes.
+
+### Changed
+- **A Bump Role nobody can ping is now saved with a warning instead of refused.** Before, the
+  admin panel and the dashboard refused any role that was not set to "Allow anyone to @mention
+  this role", even when the bot itself was allowed to mention every role. Now the role is
+  saved, and if the reminder really will not ping it you are told the two ways to fix that:
+  let anyone mention the role, or give the bot "Mention @everyone, @here, and All Roles" in
+  the bump channel.
 
 ## [Unreleased] - 2026-12-17 (the /privacy panel)
 

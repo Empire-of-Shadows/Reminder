@@ -159,9 +159,12 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
 
     async def _on_select(self, interaction: discord.Interaction) -> None:
         selected = (interaction.data or {}).get("values", [DEFAULT_CATEGORY])[0]
+        # Asked again on every pick, never taken from when /help opened: a member who
+        # lost panel access since then gets the pages everyone gets.
+        is_admin = await has_panel_access(interaction.user, interaction.guild)
         refreshed = ReminderHelpView(
             self.bot,
-            self.is_admin,
+            is_admin,
             current_key=selected,
             can_attach=can_attach_files(interaction),
             timeout=self.timeout or 300.0,
@@ -182,8 +185,10 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
 async def has_panel_access(user, guild) -> bool:
     """The panel's own access rule: Manage Server or a Panel Access role.
 
-    Falls back to Manage Server alone if the role lookup fails - the member still
-    gets every member page.
+    Asked when /help opens AND on every category pick (2026-12-20), never kept from
+    the open, so a member who lost access since gets only the pages everyone gets.
+    Fails closed: a lookup that fails is no admin pages (the member still gets every
+    member page).
     """
     if guild is None or not isinstance(user, discord.Member):
         return False
@@ -192,7 +197,7 @@ async def has_panel_access(user, guild) -> bool:
         return await resolve_panel_role(user, guild.id) == "admin"
     except Exception as e:
         logger.warning(f"Panel access lookup failed for /help in guild {guild.id}: {e}")
-        return bool(user.guild_permissions.manage_guild)
+        return False
 
 
 class HelpCommands(commands.Cog):

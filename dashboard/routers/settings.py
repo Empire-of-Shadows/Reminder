@@ -5,6 +5,7 @@ from dashboard.auth.dependencies import get_current_user
 from dashboard.auth.panel_role import resolve_panel_role, require_panel_access
 from dashboard._engine.auth.panel_access import has_manage_guild
 from dashboard._engine.discord_cache import (
+    PERMISSION_BITS,
     discord_cache,
     missing_permissions,
     permission_label,
@@ -53,6 +54,12 @@ _CHANNEL_LIST_UNREADABLE = (
     "Could not check that channel against this server's channel list. Try again in a moment."
 )
 
+#: Shown when the server's role list cannot be read and a save sets a new role. The
+#: fleet wording (TheCodex 2026-12-19); roles fail closed since 2026-12-20.
+_ROLE_LIST_UNREADABLE = (
+    "Could not check that role against this server's role list. Try again in a moment."
+)
+
 #: Discord channel types the panel's pickers offer (each node's ``channel_types`` in
 #: admin/settings/panel_configs.py). The Bump Channel is text only (0): members run
 #: the bump commands there. The Timers Channel also takes an announcement channel
@@ -76,9 +83,13 @@ async def _validate_guild_ids(guild_id: int, before: GuildConfig, updates: dict)
     timers channel at another server's channel and have reminders posted there.
     A channel of the wrong kind is refused too (the kinds each panel picker offers).
 
-    Roles fail OPEN (owner decision 2026-09-14: only the channel list is a security
-    boundary), and are checked against the server's FULL role list
-    (``guild_roles_raw``), not the assignable-only list the role picker shows.
+    Roles fail CLOSED too (owner ruling 2026-12-20, replacing the 2026-09-14 decision
+    that let them through): a newly set bump role or a newly added Panel Access role is
+    refused with a "try again" when the server's role list cannot be read, because a
+    Panel Access role grants the admin panel itself. They are checked against the
+    server's FULL role list (``guild_roles_raw``), not the assignable-only list the
+    role picker shows. A role already stored is not judged again, so a save that
+    leaves a deleted role in place still goes through.
     """
     changed_channels = [
         key for key in ("bump_channel", "timers_channel")
@@ -116,10 +127,10 @@ async def _validate_guild_ids(guild_id: int, before: GuildConfig, updates: dict)
         return
 
     # A readable list always holds @everyone, so an empty one means Discord could
-    # not be read: let the save through.
+    # not be read: refuse with a "try again" (fail closed, owner ruling 2026-12-20).
     by_id = {str(r["id"]): r for r in await discord_cache.guild_roles_raw(str(guild_id))}
     if not by_id:
-        return
+        raise HTTPException(status_code=422, detail=_ROLE_LIST_UNREADABLE)
 
     if new_bump_role and str(new_bump_role) not in by_id:
         raise HTTPException(
@@ -182,11 +193,14 @@ _CHANNEL_PERMS = ["view_channel", "send_messages", "embed_links", "read_message_
 async def _validate_like_the_panel(guild_id: int, before: GuildConfig, updates: dict) -> None:
     """Refuse the saves the in-Discord panel refuses, for the values this save changes.
 
-    The panel refuses a bump role that can never ping anybody and a channel the bot
-    cannot fully use; the dashboard used to accept both, and the result was a server
-    that looked set up and silently reminded nobody. Discord lookups fail open
-    (an unreachable API must not block a save), like the role checks in
-    ``_validate_guild_ids``; only its channel membership check fails closed.
+    The panel refuses a bump role that can never ping anybody (@everyone, an
+    integration role) and a channel the bot cannot fully use; the dashboard used to
+    accept both, and the result was a server that looked set up and silently reminded
+    nobody. A role that is merely not mentionable is SAVED with a warning instead
+    (``_bump_role_ping_warning``, owner ruling 2026-12-20): Mention Everyone for the
+    bot makes it pingable. These permission lookups fail open (an unreachable API must
+    not block a save); the channel and role membership checks in
+    ``_validate_guild_ids`` fail closed.
     """
     new_role = updates.get("bump_role")
     if new_role and new_role != int(before.bump_role or 0):
@@ -197,21 +211,13 @@ async def _validate_like_the_panel(guild_id: int, before: GuildConfig, updates: 
                        "Pick a normal, mentionable role.",
             )
         role = await discord_cache.guild_role(str(guild_id), str(new_role))
-        if role is not None:
-            if role["managed"]:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"@{role['name']} is managed by an integration, so Discord will not "
-                           f"let it be mentioned and the reminder would ping nobody. Pick a "
-                           f"normal, mentionable role.",
-                )
-            if not role["mentionable"]:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"@{role['name']} is not mentionable, so the reminder would ping "
-                           f"nobody. Turn on 'Allow anyone to @mention this role' in Server "
-                           f"Settings > Roles, or pick another role.",
-                )
+        if role is not None and role["managed"]:
+            raise HTTPException(
+                status_code=422,
+                detail=f"@{role['name']} is managed by an integration, so Discord will not "
+                       f"let it be mentioned and the reminder would ping nobody. Pick a "
+                       f"normal, mentionable role.",
+            )
 
     for key in ("bump_channel", "timers_channel"):
         new_channel = updates.get(key)
@@ -280,6 +286,38 @@ async def _validate_switched_on(guild_id: int, before: GuildConfig, updates: dic
                        f"{', '.join(permission_label(m) for m in missing)}. Grant them in the "
                        f"channel's settings, then save again.",
             )
+
+
+async def _bump_role_ping_warning(guild_id: int, before: GuildConfig, updates: dict) -> str | None:
+    """The warning for a newly set bump role the reminder would not ping, or None.
+
+    Never a refusal (owner ruling 2026-12-20, TheCodex's model): the role is saved.
+    Discord only pings a role for the bot when the role is mentionable by everyone,
+    or when the bot holds Mention Everyone where it posts, which is the Bump Channel
+    (the bot's server-wide permissions when none is set). Reminders go out with
+    nobody watching, so the save is the one moment an admin can be told. Same rule
+    as the panel's ``bump_role_ping_warning`` (admin/settings/panel_configs.py).
+    Anything that cannot be read gives no warning.
+    """
+    new_role = updates.get("bump_role")
+    if not new_role or new_role == int(before.bump_role or 0):
+        return None
+    role = await discord_cache.guild_role(str(guild_id), str(new_role))
+    if role is None or role.get("mentionable"):
+        return None
+    channel_id = updates["bump_channel"] if "bump_channel" in updates else int(before.bump_channel or 0)
+    if channel_id:
+        perms = await discord_cache.bot_channel_permissions(str(guild_id), str(channel_id))
+    else:
+        perms = await discord_cache.bot_guild_permissions(str(guild_id))
+    if perms is None or perms & PERMISSION_BITS["mention_everyone"]:
+        return None
+    return (
+        f"The bump reminder will not ping @{role['name']} yet. Either allow anyone to "
+        f"mention the role (Server Settings > Roles, switch on \"Allow anyone to "
+        f"@mention this role\"), or allow Imperial Reminder to mention all roles (give "
+        f"it \"Mention @everyone, @here, and All Roles\" in the bump channel)."
+    )
 
 
 def _coerce_id(value) -> int:
@@ -367,14 +405,17 @@ async def get_settings(guild_id: int, session: dict = Depends(require_panel_acce
 async def update_settings(
     guild_id: int,
     patch: dict,
-    session: dict = Depends(require_panel_access),
+    session: dict = Depends(get_current_user),
     _csrf: None = Depends(verify_csrf),
 ):
-    role = await resolve_panel_role(session, str(guild_id))
-    # Admin-only surface: require_panel_access already rejects "none", so this is
-    # defense in depth against a future tier ever being added.
+    # A save asks Discord now, not the cached answer the read routes use: access
+    # that was taken away is gone for the very next save (2026-12-20, as TheCodex's
+    # of 2026-12-19). Resolved here, after the CSRF dependency, so a request without
+    # a valid token never costs a Discord lookup. Admin-only surface: anything but
+    # "admin" is refused.
+    role = await resolve_panel_role(session, str(guild_id), fresh=True)
     if role != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required")
+        raise HTTPException(status_code=403, detail="No panel access for this guild")
 
     gcm = await get_guild_config_manager(db_manager)
     # Read before writing: the audit trail needs the value each change replaced,
@@ -407,14 +448,17 @@ async def update_settings(
                 updates[f"bot_delay.{bot}"] = seconds
 
     # Changing who can manage needs Manage Server itself, as it does in the panel:
-    # otherwise a Panel Access role holder could hand that access to anyone.
+    # otherwise a Panel Access role holder could hand that access to anyone. Asked
+    # fresh like the access check above: a Manage Server taken away is gone here too.
     if "roles" in updates and updates["roles"] != _normalized_roles(before.roles):
-        if not await has_manage_guild(session, str(guild_id)):
+        if not await has_manage_guild(session, str(guild_id), fresh=True):
             raise HTTPException(
                 status_code=403,
                 detail="Only members with the Manage Server permission can change who can manage this bot.",
             )
 
+    # Things the admin should know about a save that went through (never refusals).
+    warnings: list[str] = []
     if updates:
         _refuse_overlong_lists(before, updates)
         # Membership first: nothing else is worth checking for a channel elsewhere.
@@ -424,9 +468,14 @@ async def update_settings(
         if not await gcm.set_values(guild_id, updates):
             raise HTTPException(status_code=500, detail="Failed to save settings")
         await _audit_changes(guild_id, session, before, updates)
+        ping_warning = await _bump_role_ping_warning(guild_id, before, updates)
+        if ping_warning:
+            warnings.append(ping_warning)
 
     config = await gcm.get_config(guild_id)
-    return _serialize(config, role)
+    # The saved config, as the GET returns it, plus ``warnings`` (the settings page
+    # shows them beside its "saved" line).
+    return {**_serialize(config, role), "warnings": warnings}
 
 
 async def _audit_changes(

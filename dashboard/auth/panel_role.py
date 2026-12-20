@@ -52,7 +52,7 @@ async def _guild_admin_roles(guild_id: str) -> frozenset[str]:
 
 
 async def resolve_panel_role(
-    session: dict, guild_id: str, *, verify_manage_live: bool = True
+    session: dict, guild_id: str, *, verify_manage_live: bool = True, fresh: bool = False
 ) -> PanelRole:
     """Resolve the user's panel tier for ``guild_id``.
 
@@ -60,9 +60,16 @@ async def resolve_panel_role(
     step (for guild-list probing); the default verifies it live via the bot token, so a
     revoked Manage Server loses dashboard admin immediately rather than after the
     session's guild-list cache expires.
+
+    ``fresh=True`` asks Discord now instead of reading the engine's answer of up to a
+    minute ago (both the Manage Server check and the member's roles). The one route
+    that WRITES, ``PUT /guilds/{id}/settings``, uses it (2026-12-20, as TheCodex's of
+    2026-12-19), so access taken away is gone for the very next save; pages that only
+    read keep the cache. The engine also denies a user who is not a member of the
+    server.
     """
     if verify_manage_live:
-        if await has_manage_guild(session, guild_id):
+        if await has_manage_guild(session, guild_id, fresh=fresh):
             return "admin"
     elif session_has_manage_guild(session, guild_id):
         return "admin"
@@ -75,7 +82,7 @@ async def resolve_panel_role(
     if not user_id:
         return "none"
 
-    member_roles = await member_role_ids(str(guild_id), str(user_id))
+    member_roles = await member_role_ids(str(guild_id), str(user_id), fresh=fresh)
     if not member_roles:
         return "none"
 
@@ -89,7 +96,14 @@ async def require_panel_access(
     session: dict = Depends(get_current_user),
 ) -> dict:
     """FastAPI dependency: 403 unless the user resolves to admin for the
-    guild. Returns the session."""
+    guild. Returns the session.
+
+    This is the READ gate and uses the cached answer. It takes no ``fresh`` flag on
+    purpose: FastAPI would expose any plain parameter of a dependency as a query
+    parameter the browser could set. A route that writes depends on
+    ``get_current_user`` and calls ``resolve_panel_role(..., fresh=True)`` itself,
+    after its CSRF dependency, so a request without a valid token never costs a
+    Discord lookup (``routers/settings.py`` ``update_settings``)."""
     role = await resolve_panel_role(session, str(guild_id))
     if role == "none":
         raise HTTPException(status_code=403, detail="No panel access for this guild")

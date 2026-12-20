@@ -14,6 +14,7 @@ import { formatCount } from "../_engine/format";
 import { DashHero } from "../_engine/components/DashHero";
 import SignalStrip, { type Signal } from "../_engine/components/overview/SignalStrip";
 import { Tile } from "../_engine/components/overview/Tile";
+import { useRefetchOnReturn } from "../_engine/hooks/useRefetchOnReturn";
 import AppHeader from "../components/AppHeader";
 import GuildNav from "../components/GuildNav";
 import PageSkeleton from "../components/PageSkeleton";
@@ -101,6 +102,12 @@ export default function OverviewPage() {
       alive = false;
     };
   }, []);
+
+  // Back on the tab after inviting the bot, "Not added yet" gives way to this
+  // server's sections without a reload. Only the list changes, and the pane
+  // effect below depends on plain values (botPresent, isAdmin), so a refetched
+  // list reloads the panes only when one of those actually changes.
+  useRefetchOnReturn(api.guilds, setGuilds);
 
   const guild = useMemo(
     () => guilds.find((g) => g.id === guildId) ?? null,

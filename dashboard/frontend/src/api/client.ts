@@ -49,7 +49,9 @@ export const api = {
   settings: (guildId: string) =>
     apiFetch<SettingsResponse>(`/api/guilds/${guildId}/settings`),
   saveSettings: (guildId: string, patch: SettingsPatch) =>
-    apiFetch<GuildSettings>(`/api/guilds/${guildId}/settings`, {
+    // The saved config plus `warnings`: things to know about a save that went
+    // through (a bump role Discord will not ping yet). Never refusals.
+    apiFetch<GuildSettings & { warnings?: string[] }>(`/api/guilds/${guildId}/settings`, {
       method: "PUT",
       body: JSON.stringify(patch),
     }),

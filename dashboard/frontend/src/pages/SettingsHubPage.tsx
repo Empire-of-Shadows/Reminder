@@ -6,6 +6,7 @@ import { formatError } from "../_engine/api/formatError";
 import { KeyValue, Tile } from "../_engine/components/overview/Tile";
 import AppHeader from "../components/AppHeader";
 import { GuildWebScene } from "../_engine/components/GuildWebScene";
+import { useRefetchOnReturn } from "../_engine/hooks/useRefetchOnReturn";
 import { formatCountdown, formatRelative } from "../components/overview/format";
 
 /** Real Discord icon for a guild, or null so the scene draws its generated orb.
@@ -31,6 +32,11 @@ export default function SettingsHubPage() {
     api.guilds().then(setGuilds).catch((e) => setError(formatError(e)));
     api.botInviteUrl().then((r) => setInviteUrl(r.url)).catch(() => {});
   }, []);
+
+  // Back on the tab after inviting the bot, the server's node turns from Invite to
+  // its management buttons without a reload. Only the list changes: the open node
+  // stays open, and a failed refetch shows no error.
+  useRefetchOnReturn<Guild[] | null>(api.guilds, setGuilds);
 
   // Client guard: only admins reach Settings; everyone else has no Settings nav
   // link. Server-side routes re-check access on their own.

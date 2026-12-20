@@ -14,6 +14,7 @@ import PageSkeleton from "./components/PageSkeleton";
 import { PerGuild } from "./components/PerGuild";
 import { AppFooter } from "./_engine/components/AppFooter";
 import { GuildProvider } from "./_engine/components/overview/GuildContext";
+import { RefreshGuildsOnReturn } from "./_engine/components/overview/RefreshGuildsOnReturn";
 import { api } from "./api/client";
 import { WIKI_URL } from "./links";
 
@@ -47,6 +48,10 @@ export default function App() {
       fetchGuilds={fetchReminderGuilds}
       enabled={!isPublic}
     >
+      {/* Reloads the server picker's list when the member comes back to the tab.
+          Nothing in this dashboard reads useGuilds().loading, so the provider's
+          loading flag during that reload blanks nothing. */}
+      <RefreshGuildsOnReturn />
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

@@ -8,6 +8,7 @@ import { DashHero } from "../_engine/components/DashHero";
 import ServerPicker, { pickerMeta } from "../_engine/components/overview/ServerPicker";
 import SignalStrip, { type Signal } from "../_engine/components/overview/SignalStrip";
 import { Tile } from "../_engine/components/overview/Tile";
+import { useRefetchOnReturn } from "../_engine/hooks/useRefetchOnReturn";
 import AppHeader from "../components/AppHeader";
 import PageSkeleton from "../components/PageSkeleton";
 
@@ -81,6 +82,10 @@ export default function DashboardPage() {
       alive = false;
     };
   }, []);
+
+  // Back on the tab (say after inviting the bot), load the server list again so a
+  // server the bot just joined shows up without a reload. Only the list changes.
+  useRefetchOnReturn(api.guilds, setGuilds);
 
   // Picking a server is navigation now, not selection: this page holds no
   // per-server state to set. "All servers" is what this page already is, so
