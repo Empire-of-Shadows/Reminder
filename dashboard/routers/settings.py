@@ -230,7 +230,7 @@ async def _validate_like_the_panel(guild_id: int, before: GuildConfig, updates: 
             raise HTTPException(
                 status_code=422,
                 detail=f"The bot is missing permissions in that {label}: "
-                       f"{', '.join(permission_label(m) for m in missing)}. Grant them in the "
+                       f"{', '.join(permission_label(m, "channel") for m in missing)}. Grant them in the "
                        f"channel's settings, then save again.",
             )
 
@@ -283,7 +283,7 @@ async def _validate_switched_on(guild_id: int, before: GuildConfig, updates: dic
             raise HTTPException(
                 status_code=422,
                 detail=f"The bot is missing permissions in the {_CHANNEL_LABELS[key]}: "
-                       f"{', '.join(permission_label(m) for m in missing)}. Grant them in the "
+                       f"{', '.join(permission_label(m, "channel") for m in missing)}. Grant them in the "
                        f"channel's settings, then save again.",
             )
 
