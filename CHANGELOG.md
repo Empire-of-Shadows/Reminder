@@ -3,6 +3,12 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-23 (dashboard pages open at the top)
+
+### Fixed
+
+- **A dashboard page now opens at the top.** Moving to another page used to keep the spot you had scrolled to on the last one, so the new page could open part way down. Going back or forward in your browser still returns you to where you were.
+
 ## [Unreleased] - 2026-12-20 (admin access checks)
 
 ### Fixed
