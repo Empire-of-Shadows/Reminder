@@ -3,6 +3,16 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-23 (dashboard when Discord cannot be reached)
+
+### Fixed
+- **The dashboard no longer fails with a server error when Discord cannot be reached.**
+  If Discord did not answer at all (a dropped connection or a timeout), a page or a save
+  that needed to ask it something could fail outright. It now behaves as it already did
+  when Discord answered with nothing useful: the page still loads, a list that could not
+  be read comes up empty, and a save that could not be checked says so and can be tried
+  again.
+
 ## [Unreleased] - 2026-12-23 (dashboard pages open at the top)
 
 ### Fixed
