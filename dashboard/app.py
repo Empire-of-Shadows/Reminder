@@ -46,14 +46,15 @@ _index_html = os.path.join(_frontend_dist, "index.html")
 _START_TIME = time.time()
 
 # CSP matched to the Vite SPA: bundled JS/CSS from self, Google Fonts, and images
-# from any https origin. No inline scripts are emitted by the build, so script-src
-# is 'self' with no 'unsafe-inline'.
+# from self and Discord's CDN (server icons, avatars; the nav icons ship with the
+# build), the same image rule as the other dashboards. No inline scripts are emitted
+# by the build, so script-src is 'self' with no 'unsafe-inline'.
 _CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com data:; "
-    "img-src 'self' data: https:; "
+    "img-src 'self' data: https://cdn.discordapp.com; "
     "connect-src 'self'; "
     "frame-ancestors 'none'; "
     "base-uri 'self'; "
