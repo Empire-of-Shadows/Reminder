@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
 from dashboard._engine.discord_cache import discord_cache
+from dashboard._engine.freshness import bot_guild_ids_for_session
 from dashboard.auth.dependencies import get_current_user
 from dashboard.auth.panel_role import require_panel_access, resolve_panel_role
 from dashboard.config import BOT_TOKEN, MANAGE_GUILD_PERMISSION
@@ -77,16 +78,11 @@ async def me(session: dict = Depends(get_current_user)):
     }
 
 
-async def _fetch_bot_guild_ids(max_age: float | None = None) -> set[str]:
-    """The set of guild IDs the bot is currently in (engine TTL + single-flight cache).
-
-    ``max_age`` asks for a list no older than that many seconds; the engine raises
-    it to its floor (15 s, counted per attempt). Omitted, the call is the engine's
-    plain 300 s cache, exactly as before.
-    """
-    if max_age is None:
-        return await discord_cache.bot_guild_ids()
-    return await discord_cache.bot_guild_ids(max_age=max_age)
+async def _fetch_bot_guild_ids() -> set[str]:
+    """The set of guild IDs the bot is currently in (engine TTL + single-flight cache,
+    the plain 300 s list). ``GET /guilds`` reads a fresher list through the dashboard
+    engine's ``bot_guild_ids_for_session`` instead (2026-12-24)."""
+    return await discord_cache.bot_guild_ids()
 
 
 async def _guild_ids_with_config(guild_ids: list[str]) -> set[str]:
@@ -106,7 +102,7 @@ async def _guild_ids_with_config(guild_ids: list[str]) -> set[str]:
 
 
 @router.get("/guilds")
-async def guilds(session: dict = Depends(get_current_user)):
+async def guilds(session: dict = Depends(get_current_user), prefer: str | None = None):
     """Return the user's guilds, with bot status and panel-role tier.
 
     Shows a guild if the user holds MANAGE_GUILD (admin - even when the bot is
@@ -121,16 +117,17 @@ async def guilds(session: dict = Depends(get_current_user)):
         return []
 
     ids = [g["id"] for g in session_guilds]
+    # The bot's server list is never more than about 15 s old, so a server the bot
+    # was removed from stops reading "bot present" within that; a server the user
+    # manages that the list lacks may be one they have just invited it to, so the
+    # engine asks Discord about each such server directly (at most five per call,
+    # the longest-unasked first, each answer kept 10 s). ``prefer`` (optional) is a
+    # server to ask about first; it only orders the managed servers. The answer is
+    # used for the whole response (the dashboard engine's
+    # ``bot_guild_ids_for_session``, as TheCodex and TheHost, 2026-12-24).
     bot_guild_ids, configured_ids = await asyncio.gather(
-        _fetch_bot_guild_ids(), _guild_ids_with_config(ids)
+        bot_guild_ids_for_session(session_guilds, prefer), _guild_ids_with_config(ids)
     )
-
-    # A server the user manages but the bot is not in may be one they have just
-    # invited it to: the cached list can be up to 300 s old, so ask again, as fresh
-    # as the engine allows (max_age 0 is raised to its 15 s floor), and use that
-    # answer for the whole response.
-    if any(_has_manage(g) and g["id"] not in bot_guild_ids for g in session_guilds):
-        bot_guild_ids = await _fetch_bot_guild_ids(max_age=0.0)
 
     probe_targets = [gid for gid in ids if gid in bot_guild_ids]
     # Guild-list probe: session-snapshot MANAGE_GUILD (see /me note above).
