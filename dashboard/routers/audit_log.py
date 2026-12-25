@@ -78,6 +78,17 @@ def _actor_id(doc: dict) -> str | None:
     return None
 
 
+def _browser_safe(value):
+    """Ids as text: a browser rounds any whole number past 2**53."""
+    if isinstance(value, dict):
+        return {k: _browser_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_browser_safe(v) for v in value]
+    if isinstance(value, int) and abs(value) > 2 ** 53:
+        return str(value)
+    return value
+
+
 def _row(doc: dict) -> dict:
     """One audit entry, folded into the table's single shape."""
     details = doc.get("details") if isinstance(doc.get("details"), dict) else {}
@@ -106,8 +117,8 @@ def _row(doc: dict) -> dict:
         "section": section,
         "key": key,
         "action": verb or action,
-        "old_value": old_value,
-        "new_value": new_value,
+        "old_value": _browser_safe(old_value),
+        "new_value": _browser_safe(new_value),
         "redacted": doc.get("redacted_at") is not None,
     }
 

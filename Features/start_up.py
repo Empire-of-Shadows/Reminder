@@ -146,6 +146,11 @@ class StartUp(commands.Cog):
             config = await self._read_config(guild)
             if config is None:
                 return
+            lifecycle = self.bot.get_cog("GuildLifecycleManager")
+            if lifecycle is not None and await lifecycle.clear_missing(guild, config):
+                config = await self._read_config(guild)
+                if config is None:
+                    return
             enabled = set(config.enabled_bots or [])
             # The Bump Role is optional (owner ruling 2026-12-04): a server with only a
             # Bump Channel gets its reminders back after a restart too, without a ping.

@@ -32,6 +32,9 @@ import PageSkeleton from "../components/PageSkeleton";
  *  check what they changed.
  */
 function formatValue(value: unknown, key = ""): string {
+  // The Discord panel records every value as a list, most of them of one item.
+  if (Array.isArray(value) && value.length <= 1) return formatValue(value[0] ?? null, key);
+  if (key.startsWith("cd_") && /^\d+$/.test(String(value))) return formatDuration(Number(value));
   if (value === null || value === undefined) return "-";
   if (typeof value === "boolean") return value ? "on" : "off";
   if (typeof value === "number") {
@@ -51,6 +54,12 @@ function humanize(value: string): string {
   const words = value.replace(/[._]/g, " ").trim();
   if (!words) return "";
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function settingLabel(entry: AuditLogRow): string {
+  // "cd_onebump" is the panel's name for what the dashboard records as "bot_delay.onebump".
+  const key = entry.key.replace(/^cd_/, "bot_delay.");
+  return humanize(key || entry.section || entry.action) || "A setting";
 }
 
 function sourceLabel(source: string): string {
@@ -121,7 +130,7 @@ export default function AuditLogPage() {
     const needle = query.trim().toLowerCase();
     if (!needle) return entries;
     return entries.filter((entry) =>
-      [entry.actor ?? "", entry.actor_id ?? "", entry.section, entry.key, entry.action]
+      [entry.actor ?? "", entry.actor_id ?? "", entry.section, entry.key, entry.action, settingLabel(entry)]
         .join(" ")
         .toLowerCase()
         .includes(needle),
@@ -177,7 +186,8 @@ export default function AuditLogPage() {
             )}
             <p className="ov-muted">
               Every setting changed from the in-Discord panel or from this dashboard is
-              recorded. Entries older than a year are removed automatically.
+              recorded. Changes the bot makes itself, such as clearing a deleted channel, are
+              not. Entries older than a year are removed automatically.
             </p>
           </Tile>
 
@@ -212,7 +222,7 @@ export default function AuditLogPage() {
               <p className="ov-body">The change history could not be shown.</p>
             ) : entries.length === 0 ? (
               <p className="ov-body">
-                Nothing has been changed in this server yet. Every edit from the panel or this
+                Nothing has been changed in this server yet. Every settings change from the panel or this
                 dashboard will be recorded here.
               </p>
             ) : filtered.length === 0 ? (
@@ -244,7 +254,7 @@ export default function AuditLogPage() {
                         </td>
                         <td>{sourceLabel(entry.source)}</td>
                         <td>
-                          {humanize(entry.key || entry.section || entry.action) || "A setting"}
+                          {settingLabel(entry)}
                         </td>
                         <td>
                           <code>{formatValue(entry.old_value, entry.key)}</code>

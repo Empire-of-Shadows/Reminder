@@ -58,8 +58,8 @@ def build_cache() -> CacheBackend:
 #                        settings. Its peek() memo is display-only and documented as
 #                        possibly stale; it refreshes on the next get_config().
 # What stays on its own clock: running reminders are matched to new settings by the
-# BumpHandler settings sweep (every 60 s), so a dashboard change moves a pending reminder
-# within about a minute rather than at once. The bot's own writes here (a bump's timestamp,
+# BumpHandler settings sweep: every 60 s, or within a couple of seconds when a change
+# stream reports the save. The bot's own writes here (a bump's timestamp,
 # the reminded marker, the countdown message id) are a few per server per bump cycle, so
 # the echo of each costs one extra settings read, nothing more. Change streams need a
 # replica set. Without one (or without the changeStream privilege) the engine logs one

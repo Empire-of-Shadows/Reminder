@@ -1,7 +1,7 @@
 """User-scoped data service - export and erasure for a single Discord account.
 
 ImperialReminder tracks *servers*, not members: there is no per-user profile,
-message log, or activity record anywhere in its collections. Only two kinds of
+message log, or activity record anywhere in its collections. Only one kind of
 document can be tied to a person:
 
 * ``audit_log`` entries naming them as the actor of a settings change (written

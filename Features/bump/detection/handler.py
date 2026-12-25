@@ -87,6 +87,9 @@ _LONGEST_COOLDOWN = max(
 # outage), it waits this long and tries again rather than being dropped.
 _CONFIG_RETRY_DELAY = 30.0
 
+# Waits between attempts to store a bump time the database refused.
+_BUMP_SAVE_RETRY_DELAYS = (5, 15, 60, 300)
+
 
 def _shortest_cooldown(bot_name: str, default: int) -> int:
     """The shortest cooldown this bump bot offers (its default when it offers one choice)."""
@@ -109,6 +112,8 @@ class BumpHandler(commands.Cog):
         # Guilds already told a bump came from a bot they have not ticked:
         # guild_id -> timestamp. Same once-a-day rule and the same reasoning.
         self._untracked_nudged = {}
+        # Bump times the database refused, still being retried: (guild_id, bot_name) -> task.
+        self._bump_save_retries = {}
         # The one settings sweep task (start_reconcile_sweep), None until boot starts it.
         self._sweep_task = None
         # Set by request_sweep() to run the next pass early (a dashboard save seen on
@@ -125,14 +130,15 @@ class BumpHandler(commands.Cog):
         if sweep is not None:
             await asyncio.gather(sweep, return_exceptions=True)
             logger.info("Stopped the reminder settings sweep on unload")
-        tasks = list(self.channel_tasks.values())
+        tasks = list(self.channel_tasks.values()) + list(self._bump_save_retries.values())
         self.channel_tasks.clear()
+        self._bump_save_retries.clear()
         self.channel_queues.clear()
         for task in tasks:
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
-            logger.info(f"Cancelled {len(tasks)} pending reminder batch task(s) on unload")
+            logger.info(f"Cancelled {len(tasks)} pending reminder task(s) on unload")
 
     def _resolve_bot_info(self, *, author_id: int | None, webhook_id: int | None, application_id: int | None):
         """
@@ -171,7 +177,17 @@ class BumpHandler(commands.Cog):
         if last is not None and now - last < _SETUP_NUDGE_INTERVAL:
             return
 
-        # Claim the slot before doing any work, so two bumps landing together
+        # Checked before the slot is claimed: a channel the notice cannot be posted in
+        # must not use up the day for one where it can.
+        perms = message.channel.permissions_for(guild.me)
+        if not (perms.send_messages and perms.embed_links):
+            logger.info(
+                f"[{guild.id}] Skipping setup nudge in channel {message.channel.id} - "
+                "missing Send Messages or Embed Links"
+            )
+            return
+
+        # Claim the slot before anything is awaited, so two bumps landing together
         # cannot both get through and double-post.
         self._setup_nudged[guild.id] = now
 
@@ -182,14 +198,6 @@ class BumpHandler(commands.Cog):
             for gid, ts in list(self._setup_nudged.items()):
                 if ts < cutoff:
                     self._setup_nudged.pop(gid, None)
-
-        perms = message.channel.permissions_for(guild.me)
-        if not (perms.send_messages and perms.embed_links):
-            logger.info(
-                f"[{guild.id}] Skipping setup nudge in channel {message.channel.id} - "
-                "missing Send Messages or Embed Links"
-            )
-            return
 
         try:
             embed = await setup_notice_embed(
@@ -226,14 +234,6 @@ class BumpHandler(commands.Cog):
         last = self._untracked_nudged.get(guild.id)
         if last is not None and now - last < _SETUP_NUDGE_INTERVAL:
             return
-        self._untracked_nudged[guild.id] = now
-
-        if len(self._untracked_nudged) > 1000:
-            cutoff = now - _SETUP_NUDGE_INTERVAL
-            for gid, ts in list(self._untracked_nudged.items()):
-                if ts < cutoff:
-                    self._untracked_nudged.pop(gid, None)
-
         perms = message.channel.permissions_for(guild.me)
         if not (perms.send_messages and perms.embed_links):
             logger.info(
@@ -241,6 +241,13 @@ class BumpHandler(commands.Cog):
                 "missing Send Messages or Embed Links"
             )
             return
+        self._untracked_nudged[guild.id] = now
+
+        if len(self._untracked_nudged) > 1000:
+            cutoff = now - _SETUP_NUDGE_INTERVAL
+            for gid, ts in list(self._untracked_nudged.items()):
+                if ts < cutoff:
+                    self._untracked_nudged.pop(gid, None)
 
         name = BOT_DISPLAY_NAMES.get(bot_name, bot_name.capitalize())
         try:
@@ -372,7 +379,12 @@ class BumpHandler(commands.Cog):
                                       application_id=None):
                 logger.warning(f"[{after.guild.id}] Could not read settings for an edited bump bot message ({e})")
             return
-        if not config or after.channel.id != config.bump_channel:
+        if not config:
+            return
+        # No Bump Channel yet: a bump that only shows after an edit (WeBump) still gets
+        # the setup notice, as on_message gives it.
+        unconfigured = not config.bump_channel
+        if not unconfigured and after.channel.id != config.bump_channel:
             return
 
         enabled_bots = config.enabled_bots
@@ -383,6 +395,9 @@ class BumpHandler(commands.Cog):
             webhook_id=getattr(after, "webhook_id", None),
             application_id=None,
         )
+
+        if unconfigured and not (bot_info and self._setup_nudge_due(after.guild.id)):
+            return
 
         # --- Always refetch if it's WeBump ---
         if bot_info and bot_info[0] == "webump":
@@ -416,6 +431,9 @@ class BumpHandler(commands.Cog):
                 if is_bump_success(bot_name, before_text):
                     logger.debug(f"[on_message_edit] {after.id} already read as a success; not a new bump")
                     return
+                if unconfigured:
+                    await self._maybe_nudge_unconfigured(after, config)
+                    return
                 if bot_name not in enabled_bots:
                     await self._maybe_nudge_untracked(after, bot_name)
                     return
@@ -432,18 +450,15 @@ class BumpHandler(commands.Cog):
             record_feature(self.bot, message.guild.id, "bumps", "detected")
 
             # Save bump timestamp using the new config manager
-            await self.bot.guild_config_manager.set_value(
-                message.guild.id, 
-                f"timestamps.{bot_name}_timestamp", 
-                int(time.time())
-            )
-            logger.info(f"[{message.guild.id}] Saved bump timestamp for {bot_name} successfully.")
+            saved = await self._save_bump_time(message.guild.id, bot_name, int(time.time()))
 
             try:
+                if not saved:
+                    raise ConfigReadError("the bump time is not stored yet")
                 config = await self.bot.guild_config_manager.get_config(message.guild.id, strict=True)
             except ConfigReadError as e:
-                # The bump time is saved; only the settings read back failed. Drawing the
-                # countdown from a default config would wipe it, so skip that, and arm the
+                # The settings read back failed, or they do not hold this bump yet (its
+                # save is being retried). Drawing the countdown from a default config would wipe it, so skip that, and arm the
                 # reminder for the SHORTEST wait this bot offers: when it fires, the
                 # reminder re-reads the real cooldown and waits out the rest (Rearm).
                 wait = _shortest_cooldown(bot_name, delay)
@@ -488,6 +503,37 @@ class BumpHandler(commands.Cog):
 
         except Exception as e:
             logger.error(f"[{message.guild.id}] Error handling bump success: {e}", exc_info=True)
+
+    async def _save_bump_time(self, guild_id: int, bot_name: str, stamp: int) -> bool:
+        """Store when this bot was bumped. False when the database refused the write; it is
+        then retried in the background, because a reminder judged against the previous
+        bump would be dropped as already sent."""
+        earlier = self._bump_save_retries.pop((guild_id, bot_name), None)
+        if earlier is not None:
+            earlier.cancel()  # An older bump must not overwrite this one.
+        if await self.bot.guild_config_manager.set_value(
+            guild_id, f"timestamps.{bot_name}_timestamp", stamp
+        ):
+            logger.info(f"[{guild_id}] Saved bump timestamp for {bot_name} successfully.")
+            return True
+        logger.error(f"[{guild_id}] Could not save the {bot_name} bump time; retrying in the background")
+        self._bump_save_retries[(guild_id, bot_name)] = asyncio.create_task(
+            self._retry_bump_save(guild_id, bot_name, stamp)
+        )
+        return False
+
+    async def _retry_bump_save(self, guild_id: int, bot_name: str, stamp: int) -> None:
+        for delay in _BUMP_SAVE_RETRY_DELAYS:
+            await asyncio.sleep(delay)
+            if await self.bot.guild_config_manager.set_value(
+                guild_id, f"timestamps.{bot_name}_timestamp", stamp
+            ):
+                self._bump_save_retries.pop((guild_id, bot_name), None)
+                logger.info(f"[{guild_id}] Saved the {bot_name} bump time on a later attempt")
+                await self.refresh_countdown(guild_id)
+                return
+        self._bump_save_retries.pop((guild_id, bot_name), None)
+        logger.error(f"[{guild_id}] Gave up saving the {bot_name} bump time; its reminder may not be sent")
 
     def _supersede_pending_reminder(self, guild_id: int, channel_id: int, bot_name: str) -> None:
         """Drop the reminder still pending for this service's PREVIOUS bump.
@@ -584,7 +630,7 @@ class BumpHandler(commands.Cog):
         if not self._bump_stamp(config, bot_name) or self._already_reminded(config, bot_name):
             return
         logger.info(f"[{guild_id}] {bot_name} reminder came due while switched off; it will not be sent late")
-        await self._mark_reminded(guild_id, [bot_name], config.timestamps or {})
+        await self._mark_reminded(guild_id, [bot_name], config.timestamps or {}, sent=False)
 
     def _reminder_target(self, config, bot_name: str):
         """When this bot's reminder should fire, in seconds from now, or None for no reminder.
@@ -946,6 +992,8 @@ class BumpHandler(commands.Cog):
             self._processed_bumps.pop(key, None)
         self._setup_nudged.pop(gid, None)
         self._untracked_nudged.pop(gid, None)
+        for key in [k for k in self._bump_save_retries if k[0] == gid]:
+            self._bump_save_retries.pop(key).cancel()
         for channel_id in channel_ids or ():
             self.channel_queues.pop(channel_id, None)
             task = self.channel_tasks.pop(channel_id, None)
@@ -1082,10 +1130,10 @@ class BumpHandler(commands.Cog):
             # A written custom message is always used - every feature of this
             # bot is free for every server (gates removed 2026-08-24).
             custom_message = config.custom_message if config is not None else ""
+            standard = f"{role_mentions_text} It's time to bump again for: {bots}!".lstrip()
+            message = standard
             if custom_message:
                 message = custom_message.replace("{bump_role}", role_mentions_text).replace("{bots}", bots)
-            else:
-                message = f"{role_mentions_text} It's time to bump again for: {bots}!".lstrip()
 
             # Only the configured bump role(s) may ever ping - never @everyone,
             # never users, never other roles a custom_message might smuggle in.
@@ -1098,15 +1146,27 @@ class BumpHandler(commands.Cog):
             try:
                 # The ready crest is attached under the text when the bot may attach
                 # files here; otherwise the reminder goes out exactly as before.
-                await send_with_art(channel, REMINDER_ART, message, allowed_mentions=mentions)
+                try:
+                    await send_with_art(channel, REMINDER_ART, message, allowed_mentions=mentions)
+                except discord.HTTPException as e:
+                    # 400: Discord will not take the custom wording (over 2,000 characters,
+                    # or blank once filled in). Nothing was posted, so the standard one goes.
+                    if e.status != 400 or message == standard:
+                        raise
+                    logger.warning(
+                        f"[{channel.guild.id}] Custom reminder wording refused (code {e.code}); "
+                        "sending the standard wording"
+                    )
+                    await send_with_art(channel, REMINDER_ART, standard, allowed_mentions=mentions)
                 logger.info(f"Sent batched bump reminder for {channel.guild.id} in {channel.id}: {bots}")
                 if config is not None:
                     await self._mark_reminded(
                         channel.guild.id, [b for _, b in reminders], config.timestamps
                     )
             except Exception as e:
+                # Not sent again: after a 5xx it may already be posted, and a second one
+                # would ping twice. The countdown below still shows the bot as ready.
                 logger.error(f"Failed to send bump reminder for guild {channel.guild.id}: {e}")
-                return
 
             # The countdown embed was drawn at bump time and still shows this bot as
             # cooling down. Redraw it so "Ready to Bump" is true when the ping lands.
@@ -1119,17 +1179,18 @@ class BumpHandler(commands.Cog):
             except Exception as e:
                 logger.warning(f"[{channel.guild.id}] Could not refresh the countdown embed: {e}")
 
-    async def _mark_reminded(self, guild_id: int, bot_names, timestamps: dict) -> None:
+    async def _mark_reminded(self, guild_id: int, bot_names, timestamps: dict, *, sent: bool = True) -> None:
         """Record which bump each sent reminder covered.
 
         Stored as ``timestamps.{bot}_reminded`` = the bump timestamp the reminder was
         for. StartUp compares the two on boot, so a cooldown that elapsed while the bot
         was offline still fires once, but a restart never re-sends a reminder that
-        already went out. Only called after the message actually left.
+        already went out. Called after the message actually left, or with ``sent=False``
+        for a reminder that is skipped for good, which is not counted as sent.
         """
         updates = {}
         names = set(bot_names)
-        if names:
+        if names and sent:
             from Features.usage_tracking import record_feature
             record_feature(self.bot, guild_id, "bumps", "reminder_sent", count=len(names))
         for bot_name in names:

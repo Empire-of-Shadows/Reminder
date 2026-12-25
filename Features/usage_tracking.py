@@ -316,7 +316,7 @@ class UsageTracking(commands.Cog):
     async def on_ready(self) -> None:
         # A later ready (the first is handled from cog_load): refresh the names, icons and
         # connect-time counts of the servers in the cache. It cannot catch a server the bot
-        # was removed from while disconnected - the sharded cache never drops it - so that is
+        # was removed from while disconnected - the cache may keep it - so that is
         # left to the hourly fetch in refresh_member_counts.
         await self.sync_directory()
 

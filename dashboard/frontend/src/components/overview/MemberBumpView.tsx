@@ -95,7 +95,7 @@ function BumpTimers({
         <Tile span={12} quiet title="Bump timers">
           <p className="ov-body" role="alert">
             This server's bump timings could not be worked out just now. Reload the page to
-            try again - and the countdowns are always posted in the server's bump channel.
+            try again - and the countdowns are also posted in the server itself.
           </p>
         </Tile>
       </div>
@@ -191,7 +191,7 @@ function NothingHereForYou({ configured }: { configured: boolean }) {
         </p>
         <p className="ov-body">
           {configured
-            ? "If you help bump this server, the countdowns are posted in the server's own bump channel - that is where to watch them."
+            ? "If you help bump this server, the countdowns are posted in the server itself, in its bump channel or the timers channel its admins chose - that is where to watch them."
             : "This server has not finished setting the bot up yet, so nothing is being counted down anywhere. A server admin does that from here."}
         </p>
       </Tile>

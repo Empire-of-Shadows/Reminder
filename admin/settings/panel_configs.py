@@ -63,14 +63,16 @@ async def _clear_channel(guild_id: int, attr: str) -> bool:
     return await cm.set_value(guild_id, attr, 0)
 
 
-async def _post_save_bump_channel(interaction, guild_id: int, values: list) -> None:
-    """Default the timers channel to the bump channel when unset (mirrors old /bump setup)."""
-    if not values:
-        return
+async def _set_bump_channel(guild_id: int, values: list) -> bool:
+    """Save the Bump Channel. A Timers Channel that is the old Bump Channel is unset, so
+    the countdown follows (unset means the Bump Channel; until 2026-12-25 this panel
+    copied the Bump Channel into it, and the countdown stayed behind on a move)."""
     cm = await get_guild_config_manager()
     config = await cm.get_config(guild_id)
-    if not config.timers_channel:
-        await cm.set_value(guild_id, "timers_channel", int(values[0]))
+    updates = {"bump_channel": int(values[0]) if values else 0}
+    if config.bump_channel and config.timers_channel == config.bump_channel:
+        updates["timers_channel"] = 0
+    return await cm.set_values(guild_id, updates)
 
 
 async def _get_role(guild_id: int) -> list:
@@ -375,9 +377,8 @@ SETUP_CONFIG = PanelNode(
             # config.bump_channel; _send_bump_reminder posts to the current bump_channel.
             description="Only bumps posted here are tracked, and reminders are sent here.",
             get_values=lambda gid: _get_channel(gid, "bump_channel"),
-            set_values=lambda gid, vals: _set_channel(gid, vals, "bump_channel"),
+            set_values=_set_bump_channel,
             clear_values=lambda gid: _clear_channel(gid, "bump_channel"),
-            post_save_hook=_post_save_bump_channel,
             channel_types=[discord.ChannelType.text],
             min_values=1,
             max_values=1,

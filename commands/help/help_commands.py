@@ -106,14 +106,12 @@ class ReminderHelpView(SupportAwareViewMixin, ui.LayoutView):
     def _populate(self) -> None:
         category = CATEGORIES[self.current_key]
 
+        picture = None
         if category.thumbnail and self.can_attach:
+            picture = art_path(category.thumbnail, self.holiday) or ASSETS_DIR / category.thumbnail
+        if picture is not None and picture.is_file():
             media = f"attachment://{category.thumbnail}"
-            self.files = [
-                discord.File(
-                    art_path(category.thumbnail, self.holiday) or ASSETS_DIR / category.thumbnail,
-                    filename=category.thumbnail,
-                )
-            ]
+            self.files = [discord.File(picture, filename=category.thumbnail)]
         else:
             media = str(self.bot.user.display_avatar.url)
             self.files = []

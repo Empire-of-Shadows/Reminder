@@ -3,6 +3,27 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-25 (lost reminders and corrections)
+
+### Fixed
+- **A bump is no longer forgotten when our database hiccups.** If the time of a bump could
+  not be saved, its reminder could be dropped as already sent. The bot now keeps trying.
+- **A channel or role deleted while the bot was offline is noticed when it comes back.**
+  Before, a deleted bump channel stopped all reminders without a word. The setting is now
+  cleared, and the next bump brings up the setup notice.
+- **A custom reminder Discord refuses falls back to the standard wording** instead of not
+  being sent. The dashboard now has the same 500 character limit as the panel.
+- **The countdown follows the bump channel when you move it in the panel,** unless you chose
+  a separate timers channel.
+- **The setup notice also appears for listing bots that fill in their message late,** and is
+  no longer used up by a channel the bot cannot post in.
+- **The change history shows correct channel and role IDs** and readable wait times, and you
+  can filter by the setting name you see.
+- **The overview shows when settings were last changed,** not when the server was last bumped.
+- **The number of servers on the home page counts servers the bot is really in.**
+- **`/help` opens even if one of its pictures is missing,** and the help, setup guide and
+  dashboard texts match what the bot does.
+
 ## [Unreleased] - 2026-12-24 (a removed bot shows on the dashboard within seconds)
 
 ### Fixed

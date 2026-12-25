@@ -32,7 +32,9 @@ async def public_stats() -> dict:
     """
     coll = db_manager.get_collection_manager(_CONFIG_COLLECTION)
 
-    servers = await coll.count_documents({})
+    # Servers the bot is in, from its own directory. A settings document outlives the bot
+    # by up to 48 hours, and a server that never opened the bot may have none.
+    servers = await db_manager.get_collection_manager("guild_directory").count_documents({"present": True})
 
     # Sum of enabled bots across every guild = total bump bots being tracked.
     docs = await coll.find_many(

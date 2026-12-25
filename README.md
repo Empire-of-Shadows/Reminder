@@ -84,8 +84,8 @@ Everything else happens automatically in your bump channel.
 
 1. [Add Imperial Reminder to your server](https://discord.com/oauth2/authorize?client_id=1374835282284777513).
 2. Run `/admin panel` and open **Core Setup**: set the bump channel, and optionally the bump role
-   to ping and a timers channel for the live countdown. The bump role must be mentionable;
-   without one, reminders are posted without a ping.
+   to ping and a timers channel for the live countdown. Without a role,
+   reminders are posted without a ping.
 3. Open **Bump Bots**: switch on the sites you use, and pick the shorter cooldown OneBump or
    GuildFinder offer if you want it.
 4. Optionally open **Messages** to write your own reminder text or hide the countdown.
@@ -108,8 +108,8 @@ else to export.
 | Read Message History | Re-reading a bump message that filled in late, and replacing the old countdown instead of stacking a new one. Without it both fail silently. |
 | Attach Files (optional) | The artwork on reminders, the countdown, the setup notices and `/help` pages. Without it everything is still posted, just without the pictures. |
 
-Pinging the bump role needs no extra permission, because the panel only accepts a mentionable
-role. The optional "create the role for me" button needs Manage Roles, which is not in the
+Pinging the bump role needs no extra permission when the role is mentionable. Any other role is
+saved with a warning and is pinged only if the bot also has Mention Everyone. The optional "create the role for me" button needs Manage Roles, which is not in the
 invite; grant it if you want to use that button.
 
 **Intents:** Guilds, Guild Messages and Message Content. Message Content is needed to read the

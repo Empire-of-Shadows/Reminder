@@ -36,7 +36,7 @@ export default function AdminOverview({ overview }: { overview: GuildOverview })
     <div className="ov-grid">
       <IsItWorking overview={overview} />
       <BumpTimers guildId={guildId} bumps={overview.bumps} setup={overview.setup} />
-      <SetupHealth guildId={guildId} setup={overview.setup} />
+      <SetupHealth guildId={guildId} setup={overview.setup} changes={overview.changes} />
       <ChangeActivity guildId={guildId} changes={overview.changes} />
     </div>
   );
@@ -161,7 +161,17 @@ function setLabel(value: string): string {
   return value ? "Set" : "Not set";
 }
 
-function SetupHealth({ guildId, setup }: { guildId: string; setup: SetupOverview | null }) {
+function SetupHealth({
+  guildId,
+  setup,
+  changes,
+}: {
+  guildId: string;
+  setup: SetupOverview | null;
+  changes: ChangesOverview | null;
+}) {
+  // From the change history: the settings document's own date moves with every bump.
+  const lastChange = changes?.recent[0]?.at;
   if (!setup) {
     return (
       <Tile span={4} title="Setup">
@@ -214,11 +224,13 @@ function SetupHealth({ guildId, setup }: { guildId: string; setup: SetupOverview
         />
         <KeyValue k="Live countdown" v={setup.timers_message ? "On" : "Off"} />
       </div>
-      <p className="ov-muted">
-        {setup.updated_at
-          ? `Settings last saved ${formatIsoRelative(setup.updated_at)}.`
-          : "These settings have not been saved from the dashboard or panel yet."}
-      </p>
+      {changes && (
+        <p className="ov-muted">
+          {lastChange
+            ? `Settings last changed ${formatIsoRelative(lastChange)}.`
+            : "No settings change is on record in the last year."}
+        </p>
+      )}
     </Tile>
   );
 }
@@ -264,7 +276,7 @@ function ChangeActivity({ guildId, changes }: { guildId: string; changes: Change
       />
       {changes.recent.length === 0 ? (
         <p className="ov-muted">
-          Nothing has been changed yet. Every edit from the panel or this dashboard is recorded
+          Nothing has been changed yet. Every settings change from the panel or this dashboard is recorded
           here for a year.
         </p>
       ) : (

@@ -50,8 +50,8 @@ class SetupGatekeeper:
     async def check_or_notify(self, interaction: discord.Interaction) -> bool:
         """Guard a slash command behind completed setup.
 
-        Currently unused: this bot has no user-facing commands to guard (its only
-        commands are /admin panel and /help). Kept wired and
+        Currently unused: this bot has no command to guard (/admin panel, /help and
+        /privacy all work before setup). Kept wired and
         correct so the first command that needs gating can just call it, and so its
         wording cannot drift from the nudge the bump handler sends.
         """

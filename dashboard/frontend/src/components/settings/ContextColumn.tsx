@@ -197,7 +197,7 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
         title="Right now"
         rows={rows}
         footer={
-          "The countdown is one message the bot keeps editing, so the channel does not fill up" +
+          "The bot keeps one countdown and replaces it after each bump, so the channel does not fill up" +
           " with updates."
         }
       />

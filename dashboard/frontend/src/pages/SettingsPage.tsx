@@ -662,7 +662,7 @@ export default function SettingsPage() {
                         label="Show a live countdown message"
                         value={!!settings.timers_message}
                         onChange={(v) => update("timers_message", v)}
-                        description="The bot keeps one message updated with the time left on each bump."
+                        description="The bot keeps one message with the time left on each bump, and replaces it after a new bump."
                       />
                     </FRow>
                     <FRow full>
@@ -684,6 +684,7 @@ export default function SettingsPage() {
                       label="Custom reminder message"
                       value={settings.custom_message ?? ""}
                       rows={3}
+                      maxLength={500}
                       onChange={(v) => update("custom_message", v)}
                       placeholder="It's time to bump! {bump_role} - {bots}"
                       description="Optional. {bump_role} becomes the ping and {bots} becomes the list of bump bots. Leave out {bump_role} and the reminder pings nobody."

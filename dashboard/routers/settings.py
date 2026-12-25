@@ -330,6 +330,10 @@ def _coerce_id(value) -> int:
         return 0
 
 
+#: The panel's modal_max_length for the same setting (admin/settings/panel_configs.py).
+CUSTOM_MESSAGE_MAX = 500
+
+
 def _normalized_roles(raw) -> dict:
     """The canonical wire shape for the panel-access role list."""
     raw = raw if isinstance(raw, dict) else {}
@@ -438,7 +442,14 @@ async def update_settings(
         elif key == "timers_message":
             updates[key] = bool(value)
         elif key == "custom_message":
-            updates[key] = str(value or "")
+            text = str(value or "")
+            # The panel's own limit; much longer and Discord refuses every reminder.
+            if len(text) > CUSTOM_MESSAGE_MAX and text != (before.custom_message or ""):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"The custom reminder message can be at most {CUSTOM_MESSAGE_MAX} characters.",
+                )
+            updates[key] = text
         elif key == "roles":
             updates[key] = _normalized_roles(value)
         elif key == "bot_delay":
