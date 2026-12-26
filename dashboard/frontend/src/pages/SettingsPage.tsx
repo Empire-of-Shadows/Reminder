@@ -585,7 +585,7 @@ export default function SettingsPage() {
                         value={settings.bump_role || null}
                         roles={roles}
                         onChange={(v) => update("bump_role", v ?? "")}
-                        description="The only role the reminder is ever allowed to mention. Choose -- not set -- to post reminders without a ping."
+                        description="The only role the reminder is ever allowed to mention. Choose Not set to post reminders without a ping."
                       />
                     </FRow>
                   </Fieldset>

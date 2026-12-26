@@ -3,6 +3,13 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-26 (one word for a setting that is not set)
+
+### Changed
+- **A setting that has no value yet now always reads "Not set",** in the admin panel and in the
+  dashboard's pickers. A role nobody picked, such as the Bump Role, used to read "Not assigned"
+  in the panel and "-- not set --" on the dashboard. Only the words changed, no setting did.
+
 ## [Unreleased] - 2026-12-25 (lost reminders and corrections)
 
 ### Fixed
