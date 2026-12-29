@@ -97,14 +97,14 @@ const RAIL_GROUPS: { name: string; items: RailItem[] }[] = [
         blurb:
           "The listing services this server bumps on. The bot only times the ones you tick here, so leave out anything you do not use.",
         saveLabel: "Save bump bots",
-        search: ["Disboard", "BumpIt", "Bump4You", "WeBump", "OneBump", "GuildFinder", "Unfocused", "Bannerhall", "Services"],
+        search: ["Disboard", "BumpIt", "Bump4You", "WeBump", "OneBump", "GuildFinder", "Unfocused", "Bannerhall", "Discadia", "Services"],
       },
       {
         slug: "cooldowns",
         label: "Cooldowns",
         title: "How long between bumps",
         blurb:
-          "How long the bot waits before telling you a service can be bumped again. Most services have one fixed cooldown and nothing to choose; a couple offer a shorter wait.",
+          "How long the bot waits before telling you a service can be bumped again. Most services have one fixed cooldown and nothing to choose; a few offer a shorter wait.",
         saveLabel: "Save cooldowns",
         search: [
           "Cooldown",
@@ -113,6 +113,9 @@ const RAIL_GROUPS: { name: string; items: RailItem[] }[] = [
           "Wait",
           "30 minutes",
           "90 minutes",
+          "24 hours",
+          "12 hours",
+          "6 hours",
         ],
       },
       {

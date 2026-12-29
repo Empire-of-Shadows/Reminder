@@ -26,6 +26,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from dashboard.auth.panel_role import require_panel_access, resolve_panel_role
@@ -123,11 +124,37 @@ def _row(doc: dict) -> dict:
     }
 
 
+def _next_cursor(docs: list[dict], before_at: datetime | None, seen: list[str]) -> str | None:
+    """Where the next page starts: the last row's time, then the ids already shown at it.
+
+    One save can write several entries in the same millisecond, so the time alone would
+    drop the ones a page edge left behind.
+    """
+    last = docs[-1].get("created_at")
+    if not isinstance(last, datetime):
+        return None
+    shown = [str(d["_id"]) for d in docs if d.get("created_at") == last]
+    if before_at is not None and _iso(before_at) == _iso(last):
+        shown = seen + shown  # Still inside the moment the previous page ended in.
+    return "|".join([_iso(last), ",".join(shown)])
+
+
+def _read_cursor(before: str) -> tuple[datetime, list[str]]:
+    at, _, ids = before.partition("|")
+    try:
+        when = datetime.fromisoformat(at)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid 'before' timestamp")
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when, [i for i in ids.split(",") if i]
+
+
 @router.get("/guilds/{guild_id}/audit-log")
 async def guild_audit_log(
     guild_id: int,
     limit: int = Query(50, ge=1, le=200),
-    before: str | None = Query(None, description="ISO timestamp cursor"),
+    before: str | None = Query(None, description="The previous page's next_cursor"),
     session: dict = Depends(require_panel_access),
 ):
     """One page of a server's change history, newest first.
@@ -146,12 +173,14 @@ async def guild_audit_log(
         raise HTTPException(status_code=403, detail="Admin access required")
 
     query: dict = {"guild_id": {"$in": _both_forms(guild_id)}}
+    before_at, seen = None, []
     if before:
-        try:
-            cursor_at = datetime.fromisoformat(before)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid 'before' timestamp")
-        query["created_at"] = {"$lt": cursor_at}
+        before_at, seen = _read_cursor(before)
+        if seen:
+            query["created_at"] = {"$lte": before_at}
+            query["_id"] = {"$nin": [ObjectId(i) if ObjectId.is_valid(i) else i for i in seen]}
+        else:
+            query["created_at"] = {"$lt": before_at}
 
     audit = db_manager.get_collection_manager(_AUDIT_COLLECTION)
     # One extra row answers "is there another page" without a second count.
@@ -161,7 +190,7 @@ async def guild_audit_log(
     docs = docs[:limit]
     next_cursor = None
     if has_more and docs:
-        next_cursor = _iso(docs[-1].get("created_at"))
+        next_cursor = _next_cursor(docs, before_at, seen)
 
     payload: dict[str, Any] = {
         "entries": [_row(doc) for doc in docs],

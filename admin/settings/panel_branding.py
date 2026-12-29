@@ -27,9 +27,9 @@ SETUP_GUIDE_TEXT = (
     "Open **Core Setup** below to set the channel and the role. Once the Bump Channel "
     "is set, the **Bump Bots** and **Messages** sections unlock.\n"
     "\n"
-    "**Supported bots:** Disboard, BumpIt, Bump4You, WeBump, OneBump, GuildFinder, The Bannerhall.\n"
+    "**Supported bots:** Disboard, BumpIt, Bump4You, WeBump, OneBump, GuildFinder, The Bannerhall, Discadia.\n"
     "Use **Bump Bots > Enabled Bots** to pick which ones to track, and "
-    "**Cooldowns** to pick the shorter wait OneBump and GuildFinder offer."
+    "**Cooldowns** to pick the shorter wait OneBump, GuildFinder and Discadia offer."
 )
 
 PANEL_TITLE = "Server Configuration"

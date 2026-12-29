@@ -3,6 +3,34 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-28 (Discadia)
+
+### Added
+- **Reminders for Discadia.** Imperial Reminder now recognises a Discadia bump and reminds you 24
+  hours later. If your server has a paid Discadia plan, pick 12 or 6 hours under **Bump Bots ->
+  Cooldowns**. Tick **Discadia** in **Bump Bots -> Enabled Bots** to turn it on.
+
+### Changed
+- **BumpIt, Bump4You, WeBump and OneBump are recognised by their own success message only,** so
+  another message from the same bot is less likely to be taken for a bump.
+
+### Fixed
+- **Ticking a listing bot on the dashboard starts its reminder** when the wait from its last bump
+  is still running, as it already did in the admin panel.
+- **The change history no longer lists a panel save that changed nothing,** and no longer leaves
+  out entries saved at the same moment when you load more.
+
+## [Unreleased] - 2026-12-28 (privacy)
+
+### Changed
+- **The bot skips everything members write.** It only looks at what other bots post, so your
+  messages in the bump channel are not read or logged, not even that you wrote one.
+- **The privacy texts say what is really kept.** `/privacy`, the Privacy page and the Privacy
+  Policy now name the technical logs, which hold your IP address when you use the dashboard.
+  `/privacy` used to say IP addresses are not stored, and that was wrong.
+- **Erasing your data says what it does.** The result now reads "Name Removed" instead of "Data
+  Deleted": your name and ID come off the records, and the server keeps its history.
+
 ## [Unreleased] - 2026-12-26 (one word for a setting that is not set)
 
 ### Changed

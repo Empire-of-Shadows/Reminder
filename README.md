@@ -44,6 +44,7 @@ pings your bump role the moment that site is ready again.
 | OneBump | 2 hours | 30 minutes |
 | GuildFinder (formerly Unfocused) | 2 hours | 90 minutes |
 | The Bannerhall (thebannerhall.com, `/bump`) | 2 hours | - |
+| Discadia | 24 hours | 12 or 6 hours (its paid plans) |
 
 Turn each site on or off, and pick its cooldown, per server.
 
@@ -86,8 +87,8 @@ Everything else happens automatically in your bump channel.
 2. Run `/admin panel` and open **Core Setup**: set the bump channel, and optionally the bump role
    to ping and a timers channel for the live countdown. Without a role,
    reminders are posted without a ping.
-3. Open **Bump Bots**: switch on the sites you use, and pick the shorter cooldown OneBump or
-   GuildFinder offer if you want it.
+3. Open **Bump Bots**: switch on the sites you use, and pick the shorter cooldown OneBump,
+   GuildFinder or Discadia offer if you want it.
 4. Optionally open **Messages** to write your own reminder text or hide the countdown.
 5. Bump once by hand so the bot sees a success message and starts its first timer.
 

@@ -12,7 +12,7 @@ import AppHeader from "../components/AppHeader";
  * over a numbered `legal-doc` body. Renders without a session - it tries to
  * load the signed-in user only to personalise the header, and ignores failures.
  */
-const EFFECTIVE_DATE = "December 9, 2026";
+const EFFECTIVE_DATE = "December 28, 2026";
 
 export default function PrivacyPolicyPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -39,9 +39,9 @@ export default function PrivacyPolicyPage() {
               when you use the bot or the web dashboard, how we use it, and the choices you have.
               Imperial Reminder is part of the Empire of Shadows ecosystem and is a bump-reminder
               bot: it reminds your server to bump on listing sites. To notice that a bump happened
-              it has to read messages in the one channel you set as your bump channel, so it can
-              spot a bump bot's success message. It does <strong>not</strong> keep that text in its
-              database and does not track individual members.
+              it reads what other bots post, so it can spot a bump bot's success message. It
+              does <strong>not</strong> keep that text in its database and does not track individual
+              members.
             </p>
           </section>
 
@@ -62,7 +62,16 @@ export default function PrivacyPolicyPage() {
                 <strong>A record of settings changes</strong>: when someone changes a server's
                 setup from the in-Discord panel or the dashboard, we record who changed it, what
                 changed, and when, so a server's managers can see their own history. These
-                entries are removed automatically after a year.
+                entries are removed automatically after a year. If you create a role from the
+                panel, Discord's own audit log for that server also names you as the person who
+                asked for it.
+              </li>
+              <li>
+                <strong>Technical logs</strong>: the bot and the dashboard write log files so we can
+                find faults and protect the service. They can hold your user ID and name beside
+                something you did, such as changing a setting. When you use the dashboard they also
+                hold your IP address. Old log files are deleted automatically. Logs are not part of
+                an export or an erase request.
               </li>
               <li><strong>A session cookie</strong> that keeps you signed in to the dashboard.</li>
               <li>
@@ -76,11 +85,9 @@ export default function PrivacyPolicyPage() {
               </li>
             </ul>
             <p className="muted">
-              The bot reads messages in your configured bump channel so it can recognise a bump
-              bot's success message. That text is not written to the database and nothing about it
-              is tied to your account. It is written to the server's own operational log, which we
-              use for troubleshooting; only the bump channel is read this way, and no other channel
-              in your server is. We do not track individual members' messages, activity, or
+              The bot reads what other bots post so it can recognise a bump bot's success message.
+              It skips messages written by members: they are not read, stored or logged, in the bump
+              channel or anywhere else. We do not track individual members' messages, activity, or
               profiles, so there is nothing personal to opt out of. Feature counts and server
               details are about a server as a whole and are never linked to you.
             </p>
@@ -134,7 +141,7 @@ export default function PrivacyPolicyPage() {
               leaves: each is removed automatically one year after it was written, and older
               records that carry no such date are deleted with the rest of the server's data.
               Daily feature counts are otherwise deleted automatically after about 13 months.
-              Login sessions expire automatically.
+              Login sessions expire automatically, and old log files are deleted automatically.
             </p>
           </section>
 
@@ -143,7 +150,7 @@ export default function PrivacyPolicyPage() {
             <p>
               Because the bot stores no personal activity, there is nothing for an individual
               member to opt out of. The <Link to="/me/privacy">Privacy &amp; Data</Link> page
-              shows you how many records name your account, lets you download all of them as a
+              shows you how many settings-change records name your account, lets you download all of them as a
               file, and lets you erase them - for one server or for all of them.
             </p>
             <p>
@@ -153,8 +160,9 @@ export default function PrivacyPolicyPage() {
               entry itself stays.
             </p>
             <p>
-              Server managers can view and change all stored configuration any time from the{" "}
-              <Link to="/settings">Manage</Link> section of this dashboard, or remove it by
+              Server managers can view and change their server's configuration any time from the{" "}
+              <Link to="/settings">Manage</Link> section of this dashboard or with{" "}
+              <code>/admin panel</code> in Discord, or remove it by
               removing the bot from the server (it is deleted 48 hours later). For anything the
               self-service page does not cover, contact{" "}
               <a href="mailto:support@eosofficial.club">support@eosofficial.club</a>.

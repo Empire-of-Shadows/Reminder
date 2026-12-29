@@ -186,15 +186,15 @@ export default function PrivacyPage() {
               collection switches on it.
             </p>
             <p className="ov-body">
-              For each server it keeps only the setup: which listing services to watch and when
+              For each server it keeps the setup: which listing services to watch and when
               each was last bumped, the bump channel, the role to ping, the timers channel, an
-              optional custom reminder wording, and which roles may change all of that. None of
-              that names you.
+              optional custom reminder wording, and which roles may change all of that. It also
+              keeps the server's name, icon and member count, and how often each command and
+              button is used there per day. None of that names you.
             </p>
             <p className="ov-muted">
-              The bot reads messages in the bump channel so it can recognise a listing service's
-              success message. That text is never written to the database and is never tied to
-              your account.
+              The bot reads what other bots post so it can recognise a listing service's success
+              message. It skips messages written by members.
             </p>
 
             <Rule />
@@ -233,6 +233,15 @@ export default function PrivacyPage() {
               Logging in uses Discord to confirm who you are and which servers you can manage.
               That sign-in session is shared across the Empire of Shadows dashboards and expires
               on its own. Logging out clears it.
+            </p>
+
+            <Rule />
+
+            <span className="ov-card__title">Technical logs</span>
+            <p className="ov-muted">
+              Log files help us find faults and protect the service. They can hold your name and
+              ID beside something you did, and your IP address when you use this dashboard. Old
+              log files are deleted automatically. They are not part of the export or erase below.
             </p>
           </Tile>
         </div>
@@ -291,13 +300,12 @@ export default function PrivacyPage() {
             <div className="ov-grid">
               <Tile span={6} title="Export your data">
                 <p className="ov-body">
-                  Download a JSON file with everything Imperial Reminder holds against your
-                  account in {scopeLabel}:
+                  Download a JSON file with every settings-change record that names you in{" "}
+                  {scopeLabel}:
                 </p>
                 <ul className="ov-body" style={{ margin: 0, paddingLeft: "1.1rem" }}>
                   <li>
-                    Every settings change recorded against you - what changed, what it was, what
-                    it became, and when
+                    What changed, what it was, what it became, and when
                   </li>
                 </ul>
                 <div className="admin-actions">
@@ -330,6 +338,7 @@ export default function PrivacyPage() {
                     Changes you make from this dashboard after erasing, which are recorded the
                     same way as any other.
                   </li>
+                  <li>Your login session and technical logs, as described above.</li>
                 </ul>
 
                 <div className="admin-actions">

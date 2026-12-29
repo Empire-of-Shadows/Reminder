@@ -74,6 +74,29 @@ def is_own_write(change) -> bool:
     touched = list((desc.get("updatedFields") or {}).keys()) + list(desc.get("removedFields") or [])
     return all(path in _OWN_WRITE_FIELDS or path.startswith(_OWN_WRITE_PREFIXES) for path in touched)
 
+
+def reminder_settings_guild(change) -> int | None:
+    """The server whose Enabled Bots or cooldowns a change event touched, else None.
+
+    These are the two settings the panel reconciles in full after a save, so a dashboard
+    save of either gets the same (2026-12-28).
+    """
+    if not isinstance(change, dict):
+        return None
+    guild_id = str((change.get("documentKey") or {}).get("_id") or "")
+    if not guild_id.isdigit():
+        return None
+    if change.get("operationType") == "update":
+        desc = change.get("updateDescription") or {}
+        touched = list((desc.get("updatedFields") or {}).keys()) + list(desc.get("removedFields") or [])
+        touched += [t.get("field", "") for t in desc.get("truncatedArrays") or []]
+        if not any(path.split(".", 1)[0] in ("enabled_bots", "bot_delay") for path in touched):
+            return None
+    elif change.get("operationType") not in ("insert", "replace"):
+        return None
+    return int(guild_id)
+
+
 # The longest cooldown any bump bot offers. A remembered switched-off reminder (see
 # _remember_switched_off) is forgotten once this long has passed since its bump, even
 # when its server can no longer be read: by then it is overdue under any cooldown, and
@@ -119,6 +142,9 @@ class BumpHandler(commands.Cog):
         # Set by request_sweep() to run the next pass early (a dashboard save seen on
         # the change stream); the loop clears it before each pass.
         self._sweep_wake = asyncio.Event()
+        # Servers whose Enabled Bots or cooldowns were just saved: the next pass
+        # reconciles every bot there, as a panel save does.
+        self._settings_changed = set()
         # Reminders cancelled because their bot was switched off while still counting
         # down: (guild_id, bot_name) -> {"stamp": bump timestamp, "due": unix time it
         # was due}. In memory on purpose: a restart rebuilds from stored state anyway.
@@ -151,6 +177,12 @@ class BumpHandler(commands.Cog):
         if application_id and application_id in BUMP_BOTS_INFO:
             return BUMP_BOTS_INFO[application_id]
         return None
+
+    @staticmethod
+    def _from_a_member(message) -> bool:
+        """True for a message a person wrote. Members chat in the bump channel too; their
+        messages are left alone before anything of them is read or logged."""
+        return getattr(message, "webhook_id", None) is None and not getattr(message.author, "bot", False)
 
     def _setup_nudge_due(self, guild_id: int) -> bool:
         """Cheap pre-check: is this guild outside its nudge cooldown?
@@ -296,7 +328,7 @@ class BumpHandler(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message):
-        if not message.guild:
+        if not message.guild or self._from_a_member(message):
             return
 
         try:
@@ -304,7 +336,7 @@ class BumpHandler(commands.Cog):
         except ConfigReadError as e:
             # A default config would read as "not set up" and could post the setup
             # notice into a server that is set up. Only a bump bot's message is worth
-            # a log line here; members chat in these channels too.
+            # a log line here.
             if self._resolve_bot_info(author_id=getattr(message.author, "id", None),
                                       webhook_id=getattr(message, "webhook_id", None),
                                       application_id=None):
@@ -339,10 +371,8 @@ class BumpHandler(commands.Cog):
 
         # Try to grab all text (embeds + content + components); if nothing found, refetch once
         text = await self.extract_all_text(message, allow_refetch=True)
-        # Members chat in the bump channel too, so their words never go to the
-        # production log. INFO records that a message was examined and how it
-        # resolved; the text itself is DEBUG-only, which is where the detection
-        # debugging workflow already lives.
+        # Only bots get this far (_from_a_member). INFO names the sender, which is how
+        # an untracked listing bot's id is found; the text itself is DEBUG-only.
         logger.info(
             f"[on_message] Guild={message.guild.id} Channel={message.channel.id} "
             f"Author={message.author.id} WebhookID={getattr(message, 'webhook_id', None)} "
@@ -368,7 +398,7 @@ class BumpHandler(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message_edit(self, before, after):
-        if not after.guild:
+        if not after.guild or self._from_a_member(after):
             return
 
         try:
@@ -409,7 +439,7 @@ class BumpHandler(commands.Cog):
 
         after_text = await self.extract_all_text(after, allow_refetch=False)
 
-        # Same rule as on_message: no member text at INFO.
+        # Same rule as on_message: the text is DEBUG-only.
         logger.info(
             f"[on_message_edit] Guild={after.guild.id} Channel={after.channel.id} Author={after.author.id} "
             f"WebhookID={getattr(after, 'webhook_id', None)} "
@@ -891,9 +921,11 @@ class BumpHandler(commands.Cog):
     async def reconcile_running(self) -> int:
         """One sweep: reconcile each server with a running bump reminder.
 
-        Only the bots whose reminder is running are reconciled, so a sweep moves or
-        cancels reminders but never starts a new one: a bump, a restart or a panel
-        save does that. The one thing it re-arms is a reminder it remembers cancelling
+        A server whose Enabled Bots or cooldowns were just saved (``request_sweep`` with
+        its id, from the change stream) is reconciled in full, exactly as after a panel
+        save, so ticking a bot on the dashboard starts a reminder for a cooldown still
+        running. Everywhere else only the bots whose reminder is running are reconciled:
+        that moves or cancels reminders but never starts one. The one thing it re-arms is a reminder it remembers cancelling
         because its bot was switched off, once that bot is on again and the reminder
         is still not due (``_rearm_switched_back_on``); it never fires an overdue one.
         A server with nothing running and nothing remembered is not read at all; the
@@ -904,28 +936,36 @@ class BumpHandler(commands.Cog):
         """
         running = self._running_reminders()
         remembered = {gid for gid, _ in self._switched_off}
+        saved, self._settings_changed = self._settings_changed, set()
         total = 0
-        for guild_id in list(running) + sorted(remembered - set(running)):
+        for guild_id in list(running) + sorted((remembered | saved) - set(running)):
             try:
                 changed = 0
-                if guild_id in running:
+                if guild_id in saved:
+                    changed += await self.reconcile(guild_id, redraw=False)
+                elif guild_id in running:
                     changed += await self.reconcile(guild_id, sorted(running[guild_id]), redraw=False)
                 changed += await self._rearm_switched_back_on(guild_id)
                 if changed:
                     total += changed
                     await self.refresh_countdown(guild_id)
             except Exception as e:
+                if guild_id in saved:
+                    self._settings_changed.add(guild_id)  # Tried again on the next pass.
                 logger.warning(f"[{guild_id}] Reminder settings sweep could not check this server: {e}")
         # Last, so a server that could be read has already recorded its overdue
         # reminders as skipped; this only catches what could not be read.
         self._forget_stale_switched_off()
         return total
 
-    def request_sweep(self) -> None:
+    def request_sweep(self, guild_id: int | None = None) -> None:
         """Run the next sweep pass early (within ``_SWEEP_WAKE_SETTLE``) instead of at the
         end of the interval. Safe to call any number of times: requests made before a
         pass starts share it, and a request made while a pass runs gets one pass more,
-        so a save landing mid-pass is never missed."""
+        so a save landing mid-pass is never missed. ``guild_id`` asks for that server to
+        be reconciled in full (its Enabled Bots or cooldowns were saved)."""
+        if guild_id is not None:
+            self._settings_changed.add(int(guild_id))
         self._sweep_wake.set()
 
     async def _reconcile_sweep_loop(self) -> None:
@@ -990,6 +1030,7 @@ class BumpHandler(commands.Cog):
             self._switched_off.pop(key, None)
         for key in [k for k in self._processed_bumps if k[0] == gid]:
             self._processed_bumps.pop(key, None)
+        self._settings_changed.discard(gid)
         self._setup_nudged.pop(gid, None)
         self._untracked_nudged.pop(gid, None)
         for key in [k for k in self._bump_save_retries if k[0] == gid]:
@@ -1316,7 +1357,7 @@ def _listen_for_settings_changes(bot) -> None:
             return
         cog = bot.get_cog("BumpHandler")
         if cog is not None:
-            cog.request_sweep()
+            cog.request_sweep(reminder_settings_guild(change))
 
     try:
         add_listener("settings_guild_data", _on_settings_changed)

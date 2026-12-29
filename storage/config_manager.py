@@ -12,6 +12,7 @@ logger = get_logger("GuildConfig")
 THREE_0 = 30 * 60  # 30 minutes
 ONE = 60 * 60      # 1 hour
 TWO = 2 * 60 * 60  # 2 hours
+DAY = 24 * 60 * 60  # 24 hours
 
 def _default_roles() -> Dict[str, Any]:
     """Canonical panel-role config. Admin-only: there is no Mod tier."""
@@ -38,6 +39,7 @@ def _default_bot_delay() -> Dict[str, Any]:
         "onebump": TWO,
         "unfocused": TWO,
         "bannerhall": TWO,
+        "discadia": DAY,
     }
 
 def _default_timestamps() -> Dict[str, Any]:
@@ -49,6 +51,7 @@ def _default_timestamps() -> Dict[str, Any]:
         "onebump_timestamp": 0,
         "unfocused_timestamp": 0,
         "bannerhall_timestamp": 0,
+        "discadia_timestamp": 0,
     }
 
 DEFAULT_GUILD_CONFIG_DICT = {

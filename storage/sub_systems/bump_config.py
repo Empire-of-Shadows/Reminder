@@ -11,6 +11,9 @@ THREE_0 = 30 * 60  # 30 minutes
 H1_30 = 90 * 60    # 1 hour 30 minutes
 ONE = 60 * 60      # 1 hour
 TWO = 2 * 60 * 60  # 2 hours
+SIX = 6 * 60 * 60  # 6 hours
+TWELVE = 12 * 60 * 60  # 12 hours
+DAY = 24 * 60 * 60  # 24 hours
 
 # Default save structure for guilds
 DEFAULT_GUILD_CONFIG = OrderedDict([
@@ -28,6 +31,7 @@ DEFAULT_GUILD_CONFIG = OrderedDict([
         ("onebump", TWO),
         ("unfocused", TWO),
         ("bannerhall", TWO),
+        ("discadia", DAY),
     ])),
     ("timestamps", OrderedDict([
         ("bumpit_timestamp", 0),
@@ -37,6 +41,7 @@ DEFAULT_GUILD_CONFIG = OrderedDict([
         ("onebump_timestamp", 0),
         ("unfocused_timestamp", 0),
         ("bannerhall_timestamp", 0),
+        ("discadia_timestamp", 0),
     ]))
 ])
 
@@ -51,6 +56,9 @@ UNFOCUSED_ID = 835255643157168168
 # id. Its /bump success is an interaction reply, whose webhook_id is this id, in the newer
 # component layout (a Container with a TextDisplay, read by get_component_text).
 BANNERHALL_ID = 1574454988804202587
+# Discadia (2026-12-28): posts an empty answer to /bump and fills it in with an edit, as WeBump
+# does. The id was read from a real bump and checked against Discord's application lookup.
+DISCADIA_ID = 1222548162741538938
 
 # Bot ID to (name, default_delay) mapping
 BUMP_BOTS_INFO = {
@@ -61,6 +69,7 @@ BUMP_BOTS_INFO = {
     ONEBUMP_ID: ("onebump", TWO),
     UNFOCUSED_ID: ("unfocused", TWO),
     BANNERHALL_ID: ("bannerhall", TWO),
+    DISCADIA_ID: ("discadia", DAY),
 }
 
 # Bump success keywords
@@ -76,35 +85,21 @@ WEBUMP_SUCCESS = "server successfully bumped"
 # substring against every bot, so "successful bump" also matched "unsuccessful bump" and one
 # bot's wording could match another bot's unrelated message.
 #
-# The fallback for every bot whose real success wording is not confirmed yet: the old
-# shared list (the phrases the bot accepted until 2026-12-04) minus the two that are
-# another bot's own wording.
-_GENERIC_SUCCESS_PHRASES = (
-    "bump done",
-    "bump successful",
-    "bumped successfully",
-    "bump carried out",
-    "server successfully bumped",
-    "successful bump",
-)
-
+# Every wording below came from the owner. The shared fallback list that BumpIt, Bump4You,
+# WeBump and OneBump accepted until 2026-12-28 is gone with it.
 SUCCESS_PHRASES = {
-    # Confirmed by the owner from real messages (2026-12-04).
     "disboard": ("bump done",),             # "Bump done!"
     "unfocused": ("boop success",),         # GuildFinder: "Boop Success!"
     # The Bannerhall's public answer to a /bump that worked ("**Bumped on the Bannerhall**").
     # Its too-soon and other answers are private, so they never reach this bot.
     "bannerhall": ("bumped on the bannerhall",),
-    # Not yet confirmed against a real message: the wording recorded in this file's
-    # constants above comes first, then every phrase of the old shared list except the
-    # two that name another bot's own wording ("boop success", "bumped on the
-    # bannerhall"), so a wrong guess never silently stops their reminders. Narrow each
-    # one to its own phrase once a real success message confirms it.
-    "bumpit": ("bump successful",) + _GENERIC_SUCCESS_PHRASES,        # BUMPIT_SUCCESS_KEYWORD
-    "bump4you": ("bumped successfully",) + _GENERIC_SUCCESS_PHRASES,  # Bump4You ("server bumped successfully")
-    "webump": ("server successfully bumped",) + _GENERIC_SUCCESS_PHRASES,  # WEBUMP_SUCCESS
-    # Real wording unknown: the same generic fallback.
-    "onebump": _GENERIC_SUCCESS_PHRASES,
+    "bumpit": ("bump successful",),               # "Bump successful! You can bump again..."
+    "bump4you": ("server bumped successfully",),  # "Server Bumped Successfully!"
+    "webump": ("server successfully bumped",),    # "Server Successfully Bumped!"
+    "onebump": ("successful bump",),              # "Successful Bump"
+    # "<server name> bumped. +1 Boost earned." The name comes first and can be anything, so
+    # the fixed part after it is what is matched.
+    "discadia": ("boost earned",),
 }
 
 # Default cooldown timers (bot_name -> seconds)
@@ -116,6 +111,7 @@ BUMP_BOTS = {
     "onebump": TWO,
     "unfocused": TWO,
     "bannerhall": TWO,
+    "discadia": DAY,
 }
 
 SUPPORTED_BOTS = list(BUMP_BOTS.keys())
@@ -131,6 +127,7 @@ BOT_DISPLAY_NAMES = {
     # because stored guild config uses it (bot_delay.unfocused, timestamps.unfocused_timestamp).
     "unfocused": "GuildFinder",
     "bannerhall": "The Bannerhall",
+    "discadia": "Discadia",
 }
 
 
@@ -143,4 +140,6 @@ BUMP_BOTS_CHOICES = {
     "onebump": {"2 Hours": TWO, "30 Minutes": THREE_0},
     "unfocused": {"2 Hours": TWO, "90 Minutes": H1_30},
     "bannerhall": {"2 Hours": TWO},
+    # Discadia's free plan bumps once every 24 hours; its paid plans every 12 or 6.
+    "discadia": {"24 Hours": DAY, "12 Hours": TWELVE, "6 Hours": SIX},
 }

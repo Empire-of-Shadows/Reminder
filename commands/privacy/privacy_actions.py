@@ -118,6 +118,6 @@ async def delete_user_data(
         await audit.update_many(flt, {"$set": fields})
 
     logger.info(
-        f"Redacted {len(ids)} audit log entries for user {user_id} (guild={guild_id})"
+        f"Redacted {len(ids)} audit log entries for a member (guild={guild_id})"
     )
     return {"audit_log_entries": len(ids)}

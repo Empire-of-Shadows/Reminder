@@ -67,6 +67,8 @@ class PrivacyCog(commands.Cog):
                 total=total,
                 summary=f"- Stripped your name and Discord ID from **{total}** settings-change {noun}.",
                 empty_message="Nothing to erase in that scope - no records name you.",
+                title="Name Removed",
+                message="Your name and Discord ID were taken off the records in {scope}.",
                 footer="The change records themselves stay redacted so servers keep their settings history.",
             )
 
@@ -75,18 +77,21 @@ class PrivacyCog(commands.Cog):
             stored_summary=(
                 "- Server-level bump settings and timers (none of which name you)\n"
                 "- Admin audit log entries if you changed a server's settings\n"
+                "- Technical logs, which can hold your name and ID, and your IP address when you use "
+                "the dashboard. Old log files are deleted automatically\n"
                 "- There are no per-member tracking switches because nothing per-member is collected"
             ),
             not_stored_summary=(
                 "- Member profiles, stats, leaderboards, or activity\n"
                 "- Messages in bump channels or DMs\n"
-                "- Personal information (email, IP, location)"
+                "- Your email address or location"
             ),
             delete_summary=(
                 "- Strips your name and Discord ID from every settings-change audit entry naming you"
             ),
             delete_keeps=(
-                "- The redacted change records themselves, so servers keep a history of what changed and when"
+                "- The redacted change records themselves, so servers keep a history of what changed and when\n"
+                "- Technical logs, which are deleted on their own schedule"
             ),
             dashboard_url=f"{DASHBOARD_URL}/me/privacy",
             overview_extra=_overview_extra,
