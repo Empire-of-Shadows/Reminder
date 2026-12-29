@@ -198,7 +198,7 @@ function WillYouBePinged({
       <Rule />
 
       <div>
-        <KeyValue k="Reminder role chosen" v={reminder.reminder_role_set ? "Yes" : "No"} />
+        <KeyValue k="Bump Role chosen" v={reminder.reminder_role_set ? "Yes" : "No"} />
         <KeyValue k="Watching a bump channel" v={reminder.bump_channel_set ? "Yes" : "No"} />
         <KeyValue k="Bump bots tracked" v={reminder.bots_tracked} />
       </div>

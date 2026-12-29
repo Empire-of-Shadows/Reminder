@@ -475,13 +475,83 @@ class GuildRetention(commands.Cog):
         if counter is not None:
             await counter.forget(str(gid))
 
+    def _data_steps(self, gid: int) -> tuple:
+        """Every delete of one server's stored data, bar its audit log and its settings
+        document, which each caller handles its own way. The ONE list: a new collection that
+        holds a server's data goes here, and both the 48 hour purge and the panel's Delete
+        Server Data then cover it."""
+        return (
+            ("unwritten usage counts", lambda: self._forget_usage_counts(gid)),
+            (USAGE_KEY, lambda: self._delete_many(USAGE_KEY, {"guild_id": str(gid)})),
+            (DIRECTORY_KEY, lambda: self._delete_many(DIRECTORY_KEY, {"guild_id": str(gid)})),
+            (INCIDENTS_KEY, lambda: self._delete_many(INCIDENTS_KEY, {"guild_id": str(gid)})),
+        )
+
+    async def reset_guild(self, guild: discord.Guild) -> bool:
+        """The admin panel's Delete Server Data (2026-12-29): empty a server the bot is STILL
+        in and leave it on defaults. True only when every delete went through.
+
+        Deletes the purge's own list and the settings document (settings, bump times); keeps
+        the audit log. Asked for by a Manage Server holder of this very server, so none of the
+        purge's "is the bot really gone" checks apply. A failed step is logged by type, the
+        rest still run, and running it again only finds less."""
+        gid = guild_id_from(guild.id)
+        config = self._collection(CONFIG_KEY)
+        if gid is None or config is None:
+            return False
+        channel_ids = [channel.id for channel in guild.channels]
+        self._forget_runtime(gid, channel_ids=channel_ids)
+        await self._remove_countdown(gid)
+
+        complete = True
+        steps = (*self._data_steps(gid),
+                 (CONFIG_KEY, lambda: config.delete_one({"_id": str(gid)})))
+        for name, step in steps:
+            try:
+                await step()
+            except Exception as exc:
+                complete = False
+                logger.error(f"Delete Server Data: {name} failed for guild {gid} ({type(exc).__name__})")
+
+        # Again: a bump or redraw that was already running may have started something since.
+        self._forget_runtime(gid, channel_ids=channel_ids)
+        await self._start_over(guild)
+        return complete
+
+    async def _remove_countdown(self, gid: int) -> None:
+        """Delete the posted countdown while its message id is still stored; without the id
+        no later countdown would ever replace it. Never raises."""
+        try:
+            handler = self.bot.get_cog("BumpHandler")
+            if handler is not None:
+                stored = await self.bot.guild_config_manager.get_config(gid, strict=True)
+                await handler.embed_manager.remove_countdowns(gid, stored)
+        except Exception as exc:
+            logger.warning(f"Could not remove guild {gid}'s countdown ({type(exc).__name__})")
+
+    async def _start_over(self, guild: discord.Guild) -> None:
+        """What a join sets up and what other parts remember of this server (never raises)."""
+        try:
+            usage = self.bot.get_cog("UsageTracking")
+            if usage is not None:
+                await usage.on_guild_join(guild)
+        except Exception as exc:
+            logger.warning(f"Could not save guild {guild.id}'s details again ({type(exc).__name__})")
+        try:
+            from storage.settings.incidents import get_incidents
+
+            if get_incidents.store is not None:
+                await get_incidents.store.forget_guild(guild.id)
+        except Exception as exc:
+            logger.warning(f"Could not drop guild {guild.id}'s failures from memory ({type(exc).__name__})")
+
     async def _delete_many(self, key: str, flt: Dict[str, Any]) -> None:
         collection = self._collection(key)
         if collection is None:
             raise RuntimeError(f"collection {key} is not registered")
         deleted = await collection.delete_many(flt)
         if deleted:
-            logger.info(f"Deleted {deleted} document(s) from {key} for a departed guild")
+            logger.info(f"Deleted {deleted} document(s) from {key} for one guild")
 
     async def purge_guild(self, guild_id: int, purge_at: Any) -> bool:
         """Delete everything stored for one departed server (see the module docstring).
@@ -515,10 +585,7 @@ class GuildRetention(commands.Cog):
         self._forget_runtime(gid)
 
         steps = (
-            ("unwritten usage counts", lambda: self._forget_usage_counts(gid)),
-            (USAGE_KEY, lambda: self._delete_many(USAGE_KEY, {"guild_id": str(gid)})),
-            (DIRECTORY_KEY, lambda: self._delete_many(DIRECTORY_KEY, {"guild_id": str(gid)})),
-            (INCIDENTS_KEY, lambda: self._delete_many(INCIDENTS_KEY, {"guild_id": str(gid)})),
+            *self._data_steps(gid),
             (AUDIT_KEY, lambda: self._delete_many(AUDIT_KEY, {
                 "guild_id": {"$in": [str(gid), gid]},
                 "created_at": {"$not": {"$type": "date"}},

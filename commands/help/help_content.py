@@ -139,11 +139,13 @@ ADMIN = HelpCategory(
         "\N{BULLET} **Core Setup** - bump channel, bump role, timers channel\n"
         "\N{BULLET} **Panel Access Roles** - which roles may open this panel and use the "
         "dashboard\n"
-        "\N{BULLET} **Holiday Artwork** - whether my pictures change for the holidays\n"
+        "\N{BULLET} **Holiday Artwork** - whether the pictures in the bot's messages change for the holidays\n"
         "\N{BULLET} **Bump Bots** - which listing bots to watch, and the shorter wait OneBump, "
         "GuildFinder and Discadia offer\n"
         "\N{BULLET} **Messages** - custom reminder wording and the status "
         "message on/off\n"
+        "\N{BULLET} **Delete Server Data** - empties what the bot stores for this server "
+        "(Manage Server only)\n"
         "\n"
         "**First-time setup**\n"
         "Set a **Bump Channel** under Core Setup; Bump Bots and Messages stay locked until "
@@ -162,7 +164,7 @@ ADMIN = HelpCategory(
         "roles get the same full access on the web dashboard.\n"
         "\n"
         "**Web dashboard**\n"
-        f"The same settings, apart from Holiday Artwork, are at {DASHBOARD_URL} - sign in with "
+        f"The same settings, apart from Holiday Artwork and Delete Server Data, are at {DASHBOARD_URL} - sign in with "
         "Discord. One login covers every Empire of Shadows dashboard."
     ),
 )

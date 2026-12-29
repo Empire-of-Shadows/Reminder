@@ -106,17 +106,17 @@ const RAIL_GROUPS: { name: string; items: RailItem[] }[] = [
     items: [
       {
         slug: "bumps",
-        label: "Bumping",
-        title: "Bumping",
+        label: "Core Setup",
+        title: "Core Setup",
         blurb:
           "The channel you bump in, and optionally a role the bot pings when it is time to bump again. Without the channel there is nothing to watch. Without a role the reminder is still posted, just without a ping.",
-        saveLabel: "Save bumping",
+        saveLabel: "Save core setup",
         search: ["Bump channel", "Reminder role", "Role to ping", "Where you bump"],
       },
       {
         slug: "bots",
-        label: "Bump bots",
-        title: "Bump bots to track",
+        label: "Bump Bots",
+        title: "Bump Bots",
         blurb:
           "The listing services this server bumps on. The bot only times the ones you tick here, so leave out anything you do not use.",
         saveLabel: "Save bump bots",
@@ -125,7 +125,7 @@ const RAIL_GROUPS: { name: string; items: RailItem[] }[] = [
       {
         slug: "cooldowns",
         label: "Cooldowns",
-        title: "How long between bumps",
+        title: "Cooldowns",
         blurb:
           "How long the bot waits before telling you a service can be bumped again. Most services have one fixed cooldown and nothing to choose; a few offer a shorter wait.",
         saveLabel: "Save cooldowns",
@@ -143,20 +143,20 @@ const RAIL_GROUPS: { name: string; items: RailItem[] }[] = [
       },
       {
         slug: "timers",
-        label: "Live countdown",
-        title: "Live countdown",
+        label: "Timer Embed",
+        title: "Timer Embed",
         blurb:
           "An optional message the bot keeps up to date with how long is left on each bump, so anyone can check without asking.",
-        saveLabel: "Save countdown",
-        search: ["Timers channel", "Countdown", "Timer message"],
+        saveLabel: "Save timer embed",
+        search: ["Timers Channel", "Show Timer Embed", "Live countdown", "Timer message"],
       },
       {
         slug: "message",
-        label: "Reminder wording",
-        title: "Custom reminder message",
+        label: "Custom Reminder Message",
+        title: "Custom Reminder Message",
         blurb:
           "Replace the standard reminder with your own wording. Once saved, it is what the bot sends.",
-        saveLabel: "Save wording",
+        saveLabel: "Save message",
         search: ["Custom message", "Wording", "bump_role", "bots"],
       },
     ],
@@ -166,12 +166,12 @@ const RAIL_GROUPS: { name: string; items: RailItem[] }[] = [
     items: [
       {
         slug: "access",
-        label: "Who can manage",
-        title: "Who can manage",
+        label: "Panel Access Roles",
+        title: "Panel Access Roles",
         blurb:
           "Members holding any of these roles get the same access to this dashboard and the in-Discord admin panel as someone with Manage Server. Everyone else sees nothing here.",
-        saveLabel: "Save manager roles",
-        search: ["Panel access", "Admin roles", "Permissions", "Manage Server"],
+        saveLabel: "Save access roles",
+        search: ["Who can manage", "Manager roles", "Admin roles", "Permissions", "Manage Server"],
       },
     ],
   },
@@ -182,7 +182,7 @@ const RAIL_ITEMS: RailItem[] = RAIL_GROUPS.flatMap((g) => g.items);
 const DEFAULT_SLUG: Slug = "bumps";
 
 /**
- * The most Manager roles the in-Discord panel's Panel Access Roles picker holds
+ * The most roles the in-Discord panel's Panel Access Roles picker holds
  * (its max_values). A longer list would stop that panel screen from opening, so
  * the picker stops adding here and the server refuses growth past it
  * (routers/settings.py ACCESS_ROLES_MAX).
@@ -618,7 +618,7 @@ export default function SettingsPage() {
                   <Fieldset>
                     <FRow>
                       <ChannelField
-                        label="Bump channel"
+                        label="Bump Channel"
                         value={settings.bump_channel || null}
                         channels={channels}
                         filterType={0}
@@ -626,11 +626,11 @@ export default function SettingsPage() {
                         description="Where you run the bump commands. The bot watches only this channel."
                       />
                       <RoleField
-                        label="Reminder role to ping (optional)"
+                        label="Bump Role"
                         value={settings.bump_role || null}
                         roles={roles}
                         onChange={(v) => update("bump_role", v ?? "")}
-                        description="The only role the reminder is ever allowed to mention. Choose Not set to post reminders without a ping."
+                        description="Optional. The only role the reminder is ever allowed to mention. Choose Not set to post reminders without a ping."
                       />
                     </FRow>
                   </Fieldset>
@@ -639,7 +639,7 @@ export default function SettingsPage() {
                 {slug === "bots" && (
                   <Fieldset>
                     <MultiOptionField
-                      label="Bump bots to track"
+                      label="Enabled Bots"
                       description="Reminders are only scheduled for the services ticked here."
                       value={bots.filter((b) => enabled.has(b.key)).map((b) => b.key)}
                       options={bots.map((b) => [b.key, b.name] as [string, string])}
@@ -704,7 +704,7 @@ export default function SettingsPage() {
                   <Fieldset>
                     <FRow full>
                       <ToggleField
-                        label="Show a live countdown message"
+                        label="Show Timer Embed"
                         value={!!settings.timers_message}
                         onChange={(v) => update("timers_message", v)}
                         description="The bot keeps one message with the time left on each bump, and replaces it after a new bump."
@@ -712,7 +712,7 @@ export default function SettingsPage() {
                     </FRow>
                     <FRow full>
                       <ChannelField
-                        label="Timers display channel"
+                        label="Timers Channel"
                         value={settings.timers_channel || null}
                         channels={channels}
                         channelTypes={[0, 5]}
@@ -726,7 +726,7 @@ export default function SettingsPage() {
                 {slug === "message" && (
                   <Fieldset>
                     <TextareaField
-                      label="Custom reminder message"
+                      label="Custom Reminder Message"
                       value={settings.custom_message ?? ""}
                       rows={3}
                       maxLength={500}
@@ -740,7 +740,7 @@ export default function SettingsPage() {
                 {slug === "access" && (
                   <Fieldset>
                     <MultiRoleField
-                      label="Manager roles"
+                      label="Panel Access Roles"
                       description="Members with Manage Server can always manage this bot. Roles ticked here get the same full access, on this dashboard and on the in-Discord admin panel."
                       value={settings.roles?.admin_role_ids ?? []}
                       roles={roles}

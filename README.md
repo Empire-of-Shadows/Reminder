@@ -94,6 +94,9 @@ Everything else happens automatically in your bump channel.
 4. Optionally open **Messages** to write your own reminder text or hide the countdown.
 5. Bump once by hand so the bot sees a success message and starts its first timer.
 
+To start over, **Delete Server Data** in `/admin panel` empties what the bot stores for your server
+(Manage Server only).
+
 ## Dashboard
 
 [reminder.eosofficial.club](https://reminder.eosofficial.club) signs you in with Discord, using the

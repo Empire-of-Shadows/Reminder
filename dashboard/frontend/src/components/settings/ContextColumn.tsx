@@ -106,12 +106,12 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
 
   if (slug === "bumps") {
     const rows: [string, string][] = [
-      ["Bump channel", channelName(channels, draft.bump_channel || "")],
+      ["Bump Channel", channelName(channels, draft.bump_channel || "")],
       [
-        "Reminder role",
+        "Bump Role",
         draft.bump_role ? roleName(roles, draft.bump_role) : "None - reminders post without a ping",
       ],
-      ["Bots tracked", String((draft.enabled_bots ?? []).length)],
+      ["Enabled Bots", String((draft.enabled_bots ?? []).length)],
     ];
     if (bumps) {
       rows.push([
@@ -153,7 +153,7 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
     });
     return (
       <KvCard
-        title="Bump bots"
+        title="Bump Bots"
         rows={rows}
         footer="Untick a service and its timer stops - nothing is deleted, and its last bump is remembered if you turn it back on."
       />
@@ -182,13 +182,13 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
 
   if (slug === "timers") {
     const rows: [string, string][] = [
-      ["Countdown message", onOff(!!draft.timers_message)],
+      ["Show Timer Embed", onOff(!!draft.timers_message)],
       [
-        "Timers channel",
+        "Timers Channel",
         draft.timers_channel
           ? channelName(channels, draft.timers_channel)
           : draft.bump_channel
-            ? `Bump channel (${channelName(channels, draft.bump_channel)})`
+            ? `Bump Channel (${channelName(channels, draft.bump_channel)})`
             : "Not set",
       ],
     ];
@@ -212,7 +212,7 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
     ];
     rows.push(["Being sent", text ? "Your wording" : "The standard reminder"]);
     rows.push([
-      "Pings the reminder role",
+      "Pings the Bump Role",
       !text || text.includes("{bump_role}") ? "Yes" : "No - {bump_role} is not in the message",
     ]);
     return (
@@ -226,7 +226,7 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
 
   if (slug === "access") {
     const rows: [string, string][] = [
-      ["Manager roles", String((draft.roles?.admin_role_ids ?? []).length)],
+      ["Panel Access Roles", String((draft.roles?.admin_role_ids ?? []).length)],
       ["Manage Server", "Always allowed"],
     ];
     if (changes) {
@@ -236,7 +236,7 @@ function ContextBody({ slug, draft, channels, roles, bots, overview }: ContextPr
     return (
       <>
         <KvCard
-          title="Who can manage"
+          title="Panel Access Roles"
           rows={rows}
           footer="Anyone with these roles gets the same access as Manage Server, here and in Discord."
         />

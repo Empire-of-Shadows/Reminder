@@ -3,6 +3,19 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-29 (delete server data)
+
+### Added
+- **Delete Server Data in the admin panel.** Members with Manage Server can empty everything the bot
+  stores for the server and start over, without removing the bot. You type the server ID to
+  confirm. The change history is kept.
+
+### Changed
+- **Settings have the same names on the dashboard as in the admin panel,** for example Bump Role,
+  Enabled Bots, Show Timer Embed and Panel Access Roles.
+- **Holiday Artwork now says what it covers:** the pictures in the bot's messages. The bot's own
+  avatar and banner change for the holidays in every server, whatever this setting says.
+
 ## [Unreleased] - 2026-12-29 (permissions)
 
 ### Added

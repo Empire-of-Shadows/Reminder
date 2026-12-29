@@ -345,7 +345,7 @@ def build_features(
         state, detail = "on", "Keeping a countdown message up to date in the bump channel"
     else:
         state, detail = "needs_setup", "No bump channel to post it in"
-    features.append({"key": "timers", "label": "Live countdown", "state": state,
+    features.append({"key": "timers", "label": "Timer Embed", "state": state,
                      "detail": detail, "settings_key": "timers"})
 
     # -- Custom message ------------------------------------------------------
@@ -358,7 +358,7 @@ def build_features(
         state, detail = "on", "Sending your own wording"
     else:
         state, detail = "off", "Sending the standard reminder"
-    features.append({"key": "custom_message", "label": "Custom message", "state": state,
+    features.append({"key": "custom_message", "label": "Custom Reminder Message", "state": state,
                      "detail": detail, "settings_key": "message"})
 
     # -- Who can manage ------------------------------------------------------
@@ -372,7 +372,7 @@ def build_features(
         f"Manage Server, plus {_plural(role_count, 'role')}"
         if role_count else "Manage Server only"
     )
-    features.append({"key": "access", "label": "Who can manage", "state": "on",
+    features.append({"key": "access", "label": "Panel Access Roles", "state": "on",
                      "detail": detail, "settings_key": "access"})
 
     # -- Change history ------------------------------------------------------

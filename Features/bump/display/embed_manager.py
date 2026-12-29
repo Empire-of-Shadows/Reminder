@@ -196,6 +196,10 @@ class TimerEmbedManager(commands.Cog):
             # Forget it either way - a message we cannot reach is not ours to track.
             await self.bot.guild_config_manager.set_value(guild_id, key, None)
 
+    async def remove_countdowns(self, guild_id: int, config) -> None:
+        """Delete every countdown this server has posted (Delete Server Data)."""
+        await self._clear_stale_embeds(guild_id, config, 0)
+
     async def _delayed_update(
         self,
         guild_id: int,

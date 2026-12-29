@@ -144,7 +144,7 @@ async def _refuse_unusable(guild_id: int, before: GuildConfig, updates: dict) ->
         ([new_role] if new_role else [],
          "That bump role is not in this server. Pick one of this server's roles."),
         (added_ids((sent.get("roles") or {}).get("admin_role_ids"), stored["roles"]["admin_role_ids"]),
-         "Manager roles include a role that is not in this server. Pick it again from the list."),
+         "Panel Access Roles include a role that is not in this server. Pick it again from the list."),
     ], status_code=422)
     after = permission_values(MANIFEST, resolve_sections(MANIFEST, stored, sent))
     return await enforce_settings(
@@ -189,7 +189,7 @@ ACCESS_ROLES_MAX = 10
 
 
 def _refuse_overlong_lists(before: GuildConfig, updates: dict) -> None:
-    """400 when a save makes the Manager roles list longer than the panel can show.
+    """400 when a save makes the Panel Access Roles list longer than the panel can show.
 
     A list may always shrink, and one already over the cap may be saved unchanged, so an
     unrelated save never fails and the way back under the cap stays open. (Enabled Bots
@@ -202,7 +202,7 @@ def _refuse_overlong_lists(before: GuildConfig, updates: dict) -> None:
     if len(wanted) > ACCESS_ROLES_MAX and len(wanted) > len(stored):
         raise HTTPException(
             status_code=400,
-            detail=f"Manager roles can hold at most {ACCESS_ROLES_MAX} roles, the same as in "
+            detail=f"Panel Access Roles can hold at most {ACCESS_ROLES_MAX} roles, the same as in "
                    f"the Discord admin panel. Remove some, then save again.",
         )
 

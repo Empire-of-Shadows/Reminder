@@ -210,19 +210,19 @@ function SetupHealth({
           small
           value={formatCount(setup.enabled_bots.length)}
           sub={`/${setup.supported_bots.length}`}
-          label="Bots tracked"
+          label="Enabled Bots"
         />
-        <Stat small value={formatCount(setup.admin_role_count)} label="Manager roles" />
+        <Stat small value={formatCount(setup.admin_role_count)} label="Panel Access Roles" />
       </div>
       <Rule />
       <div>
-        <KeyValue k="Bump channel" v={setLabel(setup.bump_channel)} />
-        <KeyValue k="Reminder role" v={setup.bump_role ? "Set" : "None - no ping"} />
+        <KeyValue k="Bump Channel" v={setLabel(setup.bump_channel)} />
+        <KeyValue k="Bump Role" v={setup.bump_role ? "Set" : "None - no ping"} />
         <KeyValue
-          k="Timers channel"
-          v={setup.timers_channel ? "Set" : setup.bump_channel ? "Bump channel" : "Not set"}
+          k="Timers Channel"
+          v={setup.timers_channel ? "Set" : setup.bump_channel ? "Bump Channel" : "Not set"}
         />
-        <KeyValue k="Live countdown" v={setup.timers_message ? "On" : "Off"} />
+        <KeyValue k="Show Timer Embed" v={setup.timers_message ? "On" : "Off"} />
       </div>
       {changes && (
         <p className="ov-muted">
@@ -263,7 +263,7 @@ function ChangeActivity({ guildId, changes }: { guildId: string; changes: Change
       }
       action={
         <Link className="ov-link" to={settingsHref(guildId, "access")}>
-          Who can manage
+          Panel Access Roles
         </Link>
       }
     >

@@ -169,8 +169,9 @@ export default function PrivacyPolicyPage() {
             <p>
               Server managers can view and change their server's configuration any time from the{" "}
               <Link to="/settings">Manage</Link> section of this dashboard or with{" "}
-              <code>/admin panel</code> in Discord, or remove it by
-              removing the bot from the server (it is deleted 48 hours later). For anything the
+              <code>/admin panel</code> in Discord. Members with Manage Server can delete it at once
+              with Delete Server Data in that panel, which keeps the settings-change records, or
+              remove the bot from the server (the data is deleted 48 hours later). For anything the
               self-service page does not cover, contact{" "}
               <a href="mailto:support@eosofficial.club">support@eosofficial.club</a>.
             </p>

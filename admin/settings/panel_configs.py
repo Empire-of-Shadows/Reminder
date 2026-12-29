@@ -13,7 +13,8 @@ Accessor contract (per PanelNode):
 Top-level shape follows ADMIN_PANEL_STANDARD.md 1.1 (menu when an entry groups two
 or more settings, leaf when it is a single setting): Core Setup and Panel Access
 Roles form the "main" cluster, with Bump Bots / Messages below the
-"Feature Configurations" divider. There is no Premium section: the bot is
+"Feature Configurations" divider and Delete Server Data (server_data.py) alone below
+"Danger Zone". There is no Premium section: the bot is
 100% free (premium removed 2026-08-24).
 
 The panel is admin-only: ``bindings.resolve_panel_role`` never returns "mod", so no
@@ -25,6 +26,7 @@ import dataclasses
 import discord
 
 from .panel_branding import PANEL_DESCRIPTION, PANEL_TITLE
+from .server_data import DELETE_SERVER_DATA
 from ..views.panel_engine import PanelNode
 from ..views.base import with_support_line
 from ..actions.features import panel_roles_pair
@@ -585,8 +587,9 @@ HOLIDAY_ART_CONFIG = PanelNode(
     kind="option_select",
     blurb="Show Halloween, Christmas and New Year pictures on their dates.",
     description=(
-        "My pictures change for the holidays: Halloween all of October, Christmas "
-        "from December 1 to 25, and New Year from December 26 to January 3. "
+        "The pictures in the bot's messages change for the holidays: Halloween all of "
+        "October, Christmas from December 1 to 25, and New Year from December 26 to January 3. "
+        "The bot's avatar and banner change in every server and are not part of this setting. "
         "Choose **Off** to keep the standard pictures all year in this server."
     ),
     options=[("true", "On"), ("false", "Off")],
@@ -622,5 +625,9 @@ MAIN_PANEL = PanelNode(
         # ── Feature Configurations ────────────────────────────────────
         "bots": BOTS_CONFIG,
         "messages": MESSAGES_CONFIG,
+
+        # ── Danger Zone ───────────────────────────────────────────────
+        "delete_server_data": DELETE_SERVER_DATA,
     },
+    dividers=(("feature", "Feature Configurations"), ("danger", "Danger Zone")),
 )
