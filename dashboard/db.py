@@ -60,6 +60,14 @@ def guild_directory():
 
 # --- Shared session store accessors (locked names across the ecosystem) ------
 
+def permission_incidents():
+    """ImperialReminder.PermissionIncidents - the bot's open permission failures, one record
+    per server and feature (``guild_id`` is a STRING). Written by the bot
+    (``storage/settings/incidents.py``); read here, and cleared only by a settings save that
+    changes what a record was about."""
+    return db_manager.get_collection_manager("permission_incidents")
+
+
 def shared_sessions():
     """WebSessions.SharedSessions - cross-subdomain OAuth session storage."""
     return _get_client()["WebSessions"]["SharedSessions"]

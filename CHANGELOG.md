@@ -3,6 +3,22 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-29 (permissions)
+
+### Added
+- **You are told when a reminder or the countdown could not be posted.** If the bot was missing a
+  permission, the admin panel and the dashboard say so, and say where, until a post works again.
+- **A Grant permissions button.** Where a permission is missing for the whole server, the panel and
+  the dashboard offer a button that opens Discord with only what is missing.
+
+### Changed
+- **Ticking a listing bot or showing the timer embed is always saved.** If the bot cannot use the
+  channel you chose earlier, the page tells you what is missing instead of refusing. Picking a
+  channel the bot cannot use is still refused.
+- **The bump role warning stays on the page** until the role can really be pinged, instead of
+  showing once after you save.
+- **The dashboard lists every problem of a save at once,** not one at a time.
+
 ## [Unreleased] - 2026-12-28 (Discadia)
 
 ### Added

@@ -83,6 +83,12 @@ export default function PrivacyPolicyPage() {
                 <strong>Server details</strong>: the bot keeps each server's name, icon and
                 member count, and updates them while it is in that server.
               </li>
+              <li>
+                <strong>Failed posts</strong>: when the bot is not allowed to post a reminder or
+                countdown, it notes the server, the channel, the missing permission and when, so
+                the server's managers can fix it. The note names no member and is deleted once a
+                post works again.
+              </li>
             </ul>
             <p className="muted">
               The bot reads what other bots post so it can recognise a bump bot's success message.
@@ -135,7 +141,8 @@ export default function PrivacyPolicyPage() {
               removed from the server. When the bot is removed, the server's data is kept for 48
               hours: if the bot is invited back within that time, everything is kept as it was.
               After 48 hours the bot deletes the server's bump configuration and bump times, its
-              daily feature counts, and its server details (name, icon and member count). If the
+              daily feature counts, its server details (name, icon and member count), and any
+              notes of failed posts. If the
               bot was removed while it was offline, the 48 hours start once the bot notices it is
               no longer in the server. Settings-change records are not deleted when the bot
               leaves: each is removed automatically one year after it was written, and older

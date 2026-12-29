@@ -4,13 +4,26 @@ from fastapi import APIRouter, Depends, HTTPException
 from dashboard.auth.dependencies import get_current_user
 from dashboard.auth.panel_role import resolve_panel_role, require_panel_access
 from dashboard._engine.auth.panel_access import has_manage_guild
-from dashboard._engine.discord_cache import (
-    PERMISSION_BITS,
-    discord_cache,
-    missing_permissions,
-    permission_label,
-)
+from dashboard import db
+from dashboard._engine.discord_cache import discord_cache
 from dashboard._engine.auth.csrf import verify_csrf
+from dashboard._engine.permission_save import (
+    ChannelPick,
+    added_ids,
+    id_changed,
+    permission_values,
+    refuse_foreign_channels,
+    refuse_foreign_roles,
+    resolve_sections,
+    setting_checks,
+)
+from dashboard._engine.permissions import (
+    add_permission_warnings_route,
+    clear_incidents_after_save,
+    enforce_settings,
+    own_problem,
+    warnings_detail,
+)
 from dashboard.services import stats as stats_service
 from storage.audit_log import get_audit_log_manager
 from storage.settings.collections import db_manager
@@ -21,6 +34,8 @@ from storage.sub_systems.bump_config import (
     SUPPORTED_BOTS,
 )
 from storage.log import get_logger
+from storage.permissions import Problem, Verdict
+from storage.settings.permissions import MANIFEST
 
 logger = get_logger("dashboard.routers.settings")
 router = APIRouter(tags=["settings"])
@@ -49,17 +64,6 @@ _KEY_SECTIONS = {
 }
 
 
-#: Shown when the server's channel list cannot be read. The fleet wording (TheCodex 2026-11-20).
-_CHANNEL_LIST_UNREADABLE = (
-    "Could not check that channel against this server's channel list. Try again in a moment."
-)
-
-#: Shown when the server's role list cannot be read and a save sets a new role. The
-#: fleet wording (TheCodex 2026-12-19); roles fail closed since 2026-12-20.
-_ROLE_LIST_UNREADABLE = (
-    "Could not check that role against this server's role list. Try again in a moment."
-)
-
 #: Discord channel types the panel's pickers offer (each node's ``channel_types`` in
 #: admin/settings/panel_configs.py). The Bump Channel is text only (0): members run
 #: the bump commands there. The Timers Channel also takes an announcement channel
@@ -70,93 +74,111 @@ _CHANNEL_KIND = {(0,): "text channel", (0, 5): "text or announcement channel"}
 _CHANNEL_LABELS = {"bump_channel": "bump channel", "timers_channel": "timers channel"}
 
 
-async def _validate_guild_ids(guild_id: int, before: GuildConfig, updates: dict) -> None:
-    """Refuse a channel or role that does not belong to this server.
+#: Which manifest feature judges each setting: the feature its panel picker names.
+SETTING_FEATURES: dict[str, str] = {
+    "bump_channel": "core_setup",
+    "timers_channel": "core_setup",
+    "bump_role": "core_setup",
+    "roles.admin_role_ids": "panel_access",
+}
 
-    Only values this save CHANGES are checked, so an id that was already stored
-    never blocks an unrelated save.
 
-    Channels fail CLOSED (security review 2026-11-21, TheCodex's 2026-11-20 rule):
-    when the server's channel list cannot be read the save is refused with a "try
-    again". Until then an unreadable list let any id through, and the bot resolved
-    the stored channel globally, so an admin of one server could point the bump or
-    timers channel at another server's channel and have reminders posted there.
-    A channel of the wrong kind is refused too (the kinds each panel picker offers).
+def _permission_doc(config: GuildConfig) -> dict:
+    """The settings the manifest reads, as stored: an unset id is None, never 0."""
+    return {
+        **{key: getattr(config, key) or None for key in _ID_FIELDS},
+        "timers_message": bool(config.timers_message),
+        "roles": _normalized_roles(config.roles),
+    }
 
-    Roles fail CLOSED too (owner ruling 2026-12-20, replacing the 2026-09-14 decision
-    that let them through): a newly set bump role or a newly added Panel Access role is
-    refused with a "try again" when the server's role list cannot be read, because a
-    Panel Access role grants the admin panel itself. They are checked against the
-    server's FULL role list (``guild_roles_raw``), not the assignable-only list the
-    role picker shows. A role already stored is not judged again, so a save that
-    leaves a deleted role in place still goes through.
-    """
-    changed_channels = [
-        key for key in ("bump_channel", "timers_channel")
-        if updates.get(key) and updates[key] != int(getattr(before, key) or 0)
-    ]
-    if changed_channels:
-        channels = await discord_cache.guild_channels_raw(str(guild_id))
-        if not channels:
-            raise HTTPException(status_code=422, detail=_CHANNEL_LIST_UNREADABLE)
-        by_id = {str(c["id"]): c for c in channels}
-        for key in changed_channels:
-            channel = by_id.get(str(updates[key]))
-            label = _CHANNEL_LABELS[key]
-            if channel is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"That {label} is not in this server. Pick one of this server's channels.",
-                )
-            if channel.get("type") not in _CHANNEL_TYPES[key]:
-                kind = _CHANNEL_KIND[_CHANNEL_TYPES[key]]
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"The {label} must be a {kind}. Pick a {kind} from the list.",
-                )
 
-    new_bump_role = updates.get("bump_role")
-    if new_bump_role == int(before.bump_role or 0):
-        new_bump_role = 0
-    stored_admin = {str(r) for r in _normalized_roles(before.roles)["admin_role_ids"]}
-    added_admin = [
-        str(r) for r in (updates.get("roles") or {}).get("admin_role_ids", [])
-        if str(r) not in stored_admin
-    ]
-    if not new_bump_role and not added_admin:
-        return
+def _permission_patch(updates: dict) -> dict:
+    """What this save writes, in the shape of ``_permission_doc``."""
+    return {
+        key: (value or None) if key in _ID_FIELDS else value
+        for key, value in updates.items()
+        if key in _ID_FIELDS or key in ("timers_message", "roles")
+    }
 
-    # A readable list always holds @everyone, so an empty one means Discord could
-    # not be read: refuse with a "try again" (fail closed, owner ruling 2026-12-20).
-    by_id = {str(r["id"]): r for r in await discord_cache.guild_roles_raw(str(guild_id))}
-    if not by_id:
-        raise HTTPException(status_code=422, detail=_ROLE_LIST_UNREADABLE)
 
-    if new_bump_role and str(new_bump_role) not in by_id:
-        raise HTTPException(
-            status_code=422,
-            detail="That bump role is not in this server. Pick one of this server's roles.",
+async def _bump_role_problems(guild_id: int, role_id) -> list[Problem]:
+    """A bump role that could never ping anybody (the panel's ``_bump_role_validator``):
+    @everyone and an integration's role. A role that is only not mentionable is saved with
+    the manifest's warning (owner ruling 2026-12-20)."""
+    if str(role_id) == str(guild_id):
+        text = ("**@everyone** cannot be the bump role: the reminder would ping nobody. "
+                "Pick a normal role.")
+    else:
+        role = await discord_cache.guild_role(str(guild_id), str(role_id))
+        if role is None or not role["managed"]:
+            return []
+        text = (f"**@{role['name']}** is managed by an integration, so Discord will not let it "
+                f"be mentioned and the reminder would ping nobody. Pick a normal role.")
+    return [own_problem(text, setting="bump_role", feature="core_setup")]
+
+
+async def _refuse_unusable(guild_id: int, before: GuildConfig, updates: dict) -> Verdict:
+    """Refuse (422) what the panel would refuse about the channels and roles this save
+    CHANGES, every problem at once; a stored value never blocks an unrelated save.
+
+    A channel or role that is not in this server is refused first, and those checks fail
+    CLOSED: an unreadable list is a "try again" (security review 2026-11-21, owner ruling
+    2026-12-20). What the bot may do there comes from the manifest and fails open. Returns
+    the verdict of a save that goes through, for its warnings."""
+    gid = str(guild_id)
+    stored, sent = _permission_doc(before), _permission_patch(updates)
+    changed = [key for key in _ID_FIELDS if key in sent and id_changed(sent[key], stored[key])]
+    await refuse_foreign_channels(gid, [
+        ChannelPick(
+            sent[key],
+            not_here=f"That {_CHANNEL_LABELS[key]} is not in this server. "
+                     f"Pick one of this server's channels.",
+            types=_CHANNEL_TYPES[key],
+            wrong_type=f"The {_CHANNEL_LABELS[key]} must be a {_CHANNEL_KIND[_CHANNEL_TYPES[key]]}. "
+                       f"Pick a {_CHANNEL_KIND[_CHANNEL_TYPES[key]]} from the list.",
         )
-    for rid in added_admin:
-        if rid == str(guild_id):
-            raise HTTPException(
-                status_code=422,
-                detail="@everyone cannot manage this bot - that would give every member full "
-                       "access. Pick a specific role.",
-            )
-        role = by_id.get(rid)
-        if role is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Manager roles include a role that is not in this server. "
-                       "Pick it again from the list.",
-            )
-        if role.get("managed"):
-            raise HTTPException(
-                status_code=422,
-                detail=f"@{role['name']} is managed by an integration, so anyone that "
-                       f"integration hands it to would get full access. Pick a normal role.",
-            )
+        for key in changed if key in _CHANNEL_TYPES
+    ], status_code=422)
+    new_role = sent["bump_role"] if "bump_role" in changed else None
+    await refuse_foreign_roles(gid, [
+        ([new_role] if new_role else [],
+         "That bump role is not in this server. Pick one of this server's roles."),
+        (added_ids((sent.get("roles") or {}).get("admin_role_ids"), stored["roles"]["admin_role_ids"]),
+         "Manager roles include a role that is not in this server. Pick it again from the list."),
+    ], status_code=422)
+    after = permission_values(MANIFEST, resolve_sections(MANIFEST, stored, sent))
+    return await enforce_settings(
+        MANIFEST, gid,
+        settings=setting_checks(MANIFEST, SETTING_FEATURES, sent, stored, after),
+        own_problems=await _bump_role_problems(guild_id, new_role) if new_role else (),
+        switched=(permission_values(MANIFEST, resolve_sections(MANIFEST, stored)), after),
+    )
+
+
+async def _stored_permission_values(gid: str) -> dict:
+    """The server's settings the manifest reads, as stored, for the warnings route. Strict:
+    a failed read is an error, never "nothing is set"."""
+    gcm = await get_guild_config_manager(db_manager)
+    stored = _permission_doc(await gcm.get_config(int(gid), strict=True))
+    return permission_values(MANIFEST, resolve_sections(MANIFEST, stored))
+
+
+def _parse_guild_id(guild_id: str) -> str:
+    if not (guild_id.isascii() and guild_id.isdigit()):
+        raise HTTPException(status_code=422, detail="Invalid server id")
+    return guild_id
+
+
+# GET /guilds/{guild_id}/permission-warnings?features= (the dashboard engine's route): what
+# the bot lacks for the saved settings, shown under each section.
+get_permission_warnings = add_permission_warnings_route(
+    router,
+    manifest_getter=lambda: MANIFEST,
+    values_for=lambda gid: _stored_permission_values(gid),
+    current_user=get_current_user,
+    read_gate=lambda session, guild_id: require_panel_access(guild_id, session),
+    parse_guild_id=_parse_guild_id,
+)
 
 
 #: The most roles the admin panel's Panel Access Roles picker holds (its node's
@@ -183,141 +205,6 @@ def _refuse_overlong_lists(before: GuildConfig, updates: dict) -> None:
             detail=f"Manager roles can hold at most {ACCESS_ROLES_MAX} roles, the same as in "
                    f"the Discord admin panel. Remove some, then save again.",
         )
-
-
-#: What the bot needs in the Bump Channel and the Timers Channel - the same list the
-#: in-Discord panel checks (admin/settings/panel_configs.py required_channel_perms).
-_CHANNEL_PERMS = ["view_channel", "send_messages", "embed_links", "read_message_history"]
-
-
-async def _validate_like_the_panel(guild_id: int, before: GuildConfig, updates: dict) -> None:
-    """Refuse the saves the in-Discord panel refuses, for the values this save changes.
-
-    The panel refuses a bump role that can never ping anybody (@everyone, an
-    integration role) and a channel the bot cannot fully use; the dashboard used to
-    accept both, and the result was a server that looked set up and silently reminded
-    nobody. A role that is merely not mentionable is SAVED with a warning instead
-    (``_bump_role_ping_warning``, owner ruling 2026-12-20): Mention Everyone for the
-    bot makes it pingable. These permission lookups fail open (an unreachable API must
-    not block a save); the channel and role membership checks in
-    ``_validate_guild_ids`` fail closed.
-    """
-    new_role = updates.get("bump_role")
-    if new_role and new_role != int(before.bump_role or 0):
-        if str(new_role) == str(guild_id):
-            raise HTTPException(
-                status_code=422,
-                detail="@everyone cannot be the bump role - the reminder would ping nobody. "
-                       "Pick a normal, mentionable role.",
-            )
-        role = await discord_cache.guild_role(str(guild_id), str(new_role))
-        if role is not None and role["managed"]:
-            raise HTTPException(
-                status_code=422,
-                detail=f"@{role['name']} is managed by an integration, so Discord will not "
-                       f"let it be mentioned and the reminder would ping nobody. Pick a "
-                       f"normal, mentionable role.",
-            )
-
-    for key in ("bump_channel", "timers_channel"):
-        new_channel = updates.get(key)
-        if not new_channel or new_channel == int(getattr(before, key) or 0):
-            continue
-        perms = await discord_cache.bot_channel_permissions(str(guild_id), str(new_channel))
-        missing = missing_permissions(perms, _CHANNEL_PERMS)
-        if missing:
-            label = "bump channel" if key == "bump_channel" else "timers channel"
-            raise HTTPException(
-                status_code=422,
-                detail=f"The bot is missing permissions in that {label}: "
-                       f"{', '.join(permission_label(m, "channel") for m in missing)}. Grant them in the "
-                       f"channel's settings, then save again.",
-            )
-
-
-async def _validate_switched_on(guild_id: int, before: GuildConfig, updates: dict) -> None:
-    """Refuse switching something on while the bot cannot use the STORED channel it needs.
-
-    The one exception to "changed values only" (fleet rule 2026-12-17), and the panel's
-    rule (``_validate_enabled_bots`` and the Show Timer Embed validator in
-    admin/settings/panel_configs.py): a channel is checked when it is picked, and a
-    permission taken away afterwards was only found out when a reminder or the countdown
-    silently stopped. Two switches:
-
-    - a bump bot newly added to Enabled Bots needs the Bump Channel;
-    - Show Timer Embed going from off to on needs the channel the countdown is posted
-      in: the Timers Channel, or the Bump Channel while none is set.
-
-    A channel this same save changes is left out (``_validate_like_the_panel`` already
-    judged it on its new value), an unset one is "not configured", and one that is gone
-    from a readable channel list is not a refusal. Lookups fail open, as for a changed
-    channel's permissions.
-    """
-    def _current(key: str) -> tuple[int, bool]:
-        """(the channel after this save, whether this save changed it)."""
-        stored = int(getattr(before, key) or 0)
-        if key in updates:
-            return int(updates[key] or 0), int(updates[key] or 0) != stored
-        return stored, False
-
-    wanted: list[str] = []
-    if "enabled_bots" in updates:
-        already = {str(b) for b in (before.enabled_bots or [])}
-        if any(b not in already for b in updates["enabled_bots"]):
-            wanted.append("bump_channel")
-    if updates.get("timers_message") and not before.timers_message:
-        wanted.append("timers_channel" if _current("timers_channel")[0] else "bump_channel")
-
-    present: set[str] | None = None
-    for key in dict.fromkeys(wanted):
-        channel_id, changed = _current(key)
-        if not channel_id or changed:
-            continue
-        if present is None:
-            present = {str(c["id"]) for c in await discord_cache.guild_channels_raw(str(guild_id))}
-        if present and str(channel_id) not in present:
-            continue  # deleted since it was picked
-        perms = await discord_cache.bot_channel_permissions(str(guild_id), str(channel_id))
-        missing = missing_permissions(perms, _CHANNEL_PERMS)
-        if missing:
-            raise HTTPException(
-                status_code=422,
-                detail=f"The bot is missing permissions in the {_CHANNEL_LABELS[key]}: "
-                       f"{', '.join(permission_label(m, "channel") for m in missing)}. Grant them in the "
-                       f"channel's settings, then save again.",
-            )
-
-
-async def _bump_role_ping_warning(guild_id: int, before: GuildConfig, updates: dict) -> str | None:
-    """The warning for a newly set bump role the reminder would not ping, or None.
-
-    Never a refusal (owner ruling 2026-12-20, TheCodex's model): the role is saved.
-    Discord only pings a role for the bot when the role is mentionable by everyone,
-    or when the bot holds Mention Everyone where it posts, which is the Bump Channel
-    (the bot's server-wide permissions when none is set). Reminders go out with
-    nobody watching, so the save is the one moment an admin can be told. Same rule
-    as the panel's ``bump_role_ping_warning`` (admin/settings/panel_configs.py).
-    Anything that cannot be read gives no warning.
-    """
-    new_role = updates.get("bump_role")
-    if not new_role or new_role == int(before.bump_role or 0):
-        return None
-    role = await discord_cache.guild_role(str(guild_id), str(new_role))
-    if role is None or role.get("mentionable"):
-        return None
-    channel_id = updates["bump_channel"] if "bump_channel" in updates else int(before.bump_channel or 0)
-    if channel_id:
-        perms = await discord_cache.bot_channel_permissions(str(guild_id), str(channel_id))
-    else:
-        perms = await discord_cache.bot_guild_permissions(str(guild_id))
-    if perms is None or perms & PERMISSION_BITS["mention_everyone"]:
-        return None
-    return (
-        f"The bump reminder will not ping @{role['name']} yet. Either allow anyone to "
-        f"mention the role (Server Settings > Roles, switch on \"Allow anyone to "
-        f"@mention this role\"), or allow Imperial Reminder to mention all roles (give "
-        f"it \"Mention @everyone, @here, and All Roles\" in the bump channel)."
-    )
 
 
 def _coerce_id(value) -> int:
@@ -468,25 +355,27 @@ async def update_settings(
                 detail="Only members with the Manage Server permission can change who can manage this bot.",
             )
 
-    # Things the admin should know about a save that went through (never refusals).
-    warnings: list[str] = []
+    verdicts: list[Verdict] = []
     if updates:
         _refuse_overlong_lists(before, updates)
-        # Membership first: nothing else is worth checking for a channel elsewhere.
-        await _validate_guild_ids(guild_id, before, updates)
-        await _validate_like_the_panel(guild_id, before, updates)
-        await _validate_switched_on(guild_id, before, updates)
+        verdicts.append(await _refuse_unusable(guild_id, before, updates))
         if not await gcm.set_values(guild_id, updates):
             raise HTTPException(status_code=500, detail="Failed to save settings")
         await _audit_changes(guild_id, session, before, updates)
-        ping_warning = await _bump_role_ping_warning(guild_id, before, updates)
-        if ping_warning:
-            warnings.append(ping_warning)
+        # The failures this save settles: a changed channel, or the countdown switched
+        # off. Never fails the save.
+        await clear_incidents_after_save(
+            MANIFEST, str(guild_id), before=_permission_doc(before),
+            patch=_permission_patch(updates), incidents_collection=db.permission_incidents,
+        )
 
     config = await gcm.get_config(guild_id)
-    # The saved config, as the GET returns it, plus ``warnings`` (the settings page
-    # shows them beside its "saved" line).
-    return {**_serialize(config, role), "warnings": warnings}
+    # The saved config, as the GET returns it, plus what the bot lacks for what was saved
+    # (never a refusal; the settings page shows it under the section).
+    return {
+        **_serialize(config, role),
+        "permission_warnings": await warnings_detail(str(guild_id), *verdicts),
+    }
 
 
 async def _audit_changes(

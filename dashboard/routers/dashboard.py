@@ -169,8 +169,8 @@ async def bot_invite_url():
 
     # Bare install link: scopes and the permission set come from the app's Default
     # Install Settings in the Discord Developer Portal, so the portal is the one place
-    # they are set and nothing here can drift from it. Portal set (verified 2026-09-26):
-    # 84992 - View Channel, Send Messages, Embed Links, Read Message History.
+    # they are set and nothing here can drift from it. The INSTALL set of
+    # storage/settings/permissions.py (verified 2026-12-29): 84992 - View Channel, Send Messages, Embed Links, Read Message History.
     # Read Message History is not optional: bump detection refetches a late-filled
     # message and old countdown embeds are cleaned up through it.
     url = f"https://discord.com/oauth2/authorize?client_id={bot_id}"

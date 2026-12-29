@@ -51,6 +51,7 @@ What a purge deletes, for one server (``purge_guild``):
 - ``usage_daily`` (STRING ``guild_id``): its daily usage counts, after its unwritten
   counts are dropped from memory (``UsageCounter.forget``) so no flush brings a day back;
 - ``guild_directory`` (STRING ``guild_id``): its name, icon and member count;
+- ``permission_incidents`` (STRING ``guild_id``): its open permission failures;
 - ``audit_log`` rows of the server that would never expire: written before the engine
   audit log, they carry no ``created_at`` date for the 365-day TTL to act on;
 - last, ``settings_guild_data``: its settings and bump times, the tombstone carrier. It is
@@ -95,6 +96,7 @@ TOMBSTONE_FIELD = "pending_purge_at"
 CONFIG_KEY = "settings_guild_data"
 USAGE_KEY = "usage_daily"
 DIRECTORY_KEY = "guild_directory"
+INCIDENTS_KEY = "permission_incidents"
 AUDIT_KEY = "audit_log"
 
 # A Discord id fits in 64 bits, which is at most 20 decimal digits.
@@ -516,6 +518,7 @@ class GuildRetention(commands.Cog):
             ("unwritten usage counts", lambda: self._forget_usage_counts(gid)),
             (USAGE_KEY, lambda: self._delete_many(USAGE_KEY, {"guild_id": str(gid)})),
             (DIRECTORY_KEY, lambda: self._delete_many(DIRECTORY_KEY, {"guild_id": str(gid)})),
+            (INCIDENTS_KEY, lambda: self._delete_many(INCIDENTS_KEY, {"guild_id": str(gid)})),
             (AUDIT_KEY, lambda: self._delete_many(AUDIT_KEY, {
                 "guild_id": {"$in": [str(gid), gid]},
                 "created_at": {"$not": {"$type": "date"}},

@@ -19,6 +19,7 @@ from storage.sub_systems.bump_config import (
 )
 from storage.config_manager import ConfigReadError
 from storage.log import get_logger
+from storage.permissions.guard import clear_incident, guarded
 from admin.setup_notice import setup_notice_embed
 from utils.assets import REMINDER_ART, SETUP_ART, send_with_art
 
@@ -729,6 +730,11 @@ class BumpHandler(commands.Cog):
         timer_handler = getattr(self.bot, "timer_handler", None)
         names = list(BUMP_BOTS) if bot_names is None else [str(b) for b in bot_names]
         enabled = set(config.enabled_bots or [])
+        if not enabled:
+            # No listing bot left, so no reminder will ever run to close an open failure.
+            guild = self.bot.get_guild(guild_id)
+            if guild is not None:
+                await clear_incident(guild, "bump_reminders")
 
         running: dict = defaultdict(list)
         if timer_handler is not None:
@@ -1184,7 +1190,7 @@ class BumpHandler(commands.Cog):
                 roles=[discord.Object(id=r) for r in role_mentions],
             )
 
-            try:
+            async def post():
                 # The ready crest is attached under the text when the bot may attach
                 # files here; otherwise the reminder goes out exactly as before.
                 try:
@@ -1199,8 +1205,20 @@ class BumpHandler(commands.Cog):
                         "sending the standard wording"
                     )
                     await send_with_art(channel, REMINDER_ART, standard, allowed_mentions=mentions)
-                logger.info(f"Sent batched bump reminder for {channel.guild.id} in {channel.id}: {bots}")
-                if config is not None:
+
+            try:
+                # A refusal is recorded and shown on the panel and the dashboard until a
+                # reminder works again (storage/settings/permissions.py BUMP_REMINDERS).
+                sent = await guarded(channel.guild, "bump_reminders", post, channel=channel,
+                                     channel_setting="bump_channel", where="bump_reminder")
+                if sent.ok:
+                    logger.info(f"Sent batched bump reminder for {channel.guild.id} in {channel.id}: {bots}")
+                else:
+                    logger.warning(
+                        f"[{channel.guild.id}] Bump reminder not posted in {channel.id}, missing: "
+                        f"{', '.join(sent.missing) or 'unknown'}"
+                    )
+                if sent.ok and config is not None:
                     await self._mark_reminded(
                         channel.guild.id, [b for _, b in reminders], config.timestamps
                     )

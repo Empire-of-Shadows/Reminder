@@ -50,6 +50,10 @@ export interface PanelRolesConfig {
 /** Per-bot cooldown overrides, in seconds, keyed by bump-bot key. */
 export type BotDelayConfig = Record<string, number>;
 
+/** What a settings save answers: the saved config, plus what the bot lacks for what was
+ *  saved (the engine's permission detail, or null). Never a refusal. */
+export type SettingsSaveResult = GuildSettings & { permission_warnings?: unknown };
+
 export interface GuildSettings {
   guild_id?: string;
   enabled_bots: string[];

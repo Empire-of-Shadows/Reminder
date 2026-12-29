@@ -20,15 +20,14 @@ The panel is admin-only: ``bindings.resolve_panel_role`` never returns "mod", so
 the engine's ``mod_allowed`` node flag was removed fleet-wide on 2026-08-06.
 """
 
+import dataclasses
+
 import discord
 
 from .panel_branding import PANEL_DESCRIPTION, PANEL_TITLE
 from ..views.panel_engine import PanelNode
 from ..views.base import with_support_line
 from ..actions.features import panel_roles_pair
-from ..permission_checks import (
-    feature_permission_problems, join_permission_problems, switch_on_validator,
-)
 from storage.config_manager import get_guild_config_manager
 from utils.holiday_art import holiday_art_enabled, set_holiday_art_enabled
 from storage.log import get_logger
@@ -96,8 +95,7 @@ async def _create_bump_role(guild, name: str, actor):
 
     Discord creates roles unmentionable, which the reminder could only ping while
     the bot holds Mention Everyone, so this creates it mentionable and saves it (no
-    ping warning is ever due for it; the engine runs no post-save hook after a
-    ``create_entity``). Engine contract (``PanelNode.create_entity``):
+    ping warning is ever due for it). Engine contract (``PanelNode.create_entity``):
     async (guild, name, actor) -> (entity | None, error | None); owns persistence.
     """
     try:
@@ -131,8 +129,8 @@ async def _bump_role_validator(guild, values) -> str | None:
 
     A role that is merely NOT MENTIONABLE is saved (owner ruling 2026-12-20,
     replacing the refusal): Discord pings it when the bot holds Mention Everyone,
-    so it is a warning after the save, not a refusal
-    (``_warn_unpingable_bump_role``).
+    so it is a warning on the page, not a refusal (the ``ping`` need in
+    storage/settings/permissions.py).
 
     Hierarchy is deliberately NOT checked (see the node comment): the bot only
     mentions this role, it never assigns it.
@@ -161,64 +159,6 @@ async def _bump_role_validator(guild, values) -> str | None:
             )
 
     return None
-
-
-# The role is saved either way; what can fail silently is the PING. Discord only
-# pings a role for the bot when the role is mentionable by everyone, or when the
-# bot holds Mention Everyone where it posts (the Bump Channel). Reminders go out
-# with nobody watching, so the save is the one moment an admin can be told. The
-# dashboard says the same on its save (``_bump_role_ping_warning`` in
-# dashboard/routers/settings.py). TheCodex's WYR ping role is the model.
-def bump_role_ping_warning(guild: discord.Guild, role_id, channel_id) -> str | None:
-    """The warning for a bump role the reminder would not ping, or None.
-
-    Inputs:
-        guild:      Guild the role belongs to.
-        role_id:    The picked role.
-        channel_id: The stored Bump Channel, or None/0 when none is set yet (the
-                    bot's server-wide permissions are read instead).
-    Anything that cannot be read gives no warning.
-    """
-    try:
-        role = guild.get_role(int(role_id))
-    except (TypeError, ValueError):
-        return None
-    if role is None or role.mentionable:
-        return None
-    me = getattr(guild, "me", None)
-    if me is None:
-        return None
-    channel = None
-    if channel_id:
-        try:
-            channel = guild.get_channel(int(channel_id))
-        except (TypeError, ValueError):
-            channel = None
-    perms = channel.permissions_for(me) if channel else me.guild_permissions
-    if getattr(perms, "mention_everyone", False):
-        return None
-    name = discord.utils.escape_markdown(role.name)
-    return (
-        # A list takes a single newline before and after it (Discord adds the gap).
-        f"**@{name}** was saved, but the bump reminder will not ping it yet. "
-        f"Do one of these:\n"
-        f"- Allow anyone to mention the role: Server Settings > Roles > {name}, and "
-        f"switch on **Allow anyone to @mention this role**.\n"
-        f"- Allow the bot to mention all roles: give it **Mention @everyone, @here, "
-        f"and All Roles** in the bump channel."
-    )
-
-
-async def _warn_unpingable_bump_role(interaction, guild_id: int, selected_values: list) -> None:
-    """Bump Role post-save hook: say so when the saved role will not be pinged."""
-    guild = getattr(interaction, "guild", None)
-    if guild is None or not selected_values:
-        return
-    cm = await get_guild_config_manager()
-    config = await cm.get_config(guild_id)
-    warning = bump_role_ping_warning(guild, selected_values[0], config.bump_channel)
-    if warning:
-        await interaction.followup.send(warning, ephemeral=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -326,42 +266,18 @@ async def _main_locked_children(guild_id: int) -> set[str]:
 # Core Setup
 # ─────────────────────────────────────────────────────────────────────────────
 
-# ── Switching something on re-checks the STORED channels (2026-12-17) ────────
-# A channel is checked when it is picked. Nothing looked again afterwards, so a
-# permission taken away later only showed in the log while reminders or the
-# countdown silently stopped. Reminders run with nobody watching, so:
-#   - the Core Setup page says what the bot is missing in the stored channels
-#     (enforce_permissions on a menu with no switch draws the note only);
-#   - ticking a bump bot is refused while the bot cannot use the Bump Channel;
-#   - switching the countdown on is refused while the bot cannot use the channel
-#     the countdown is posted in.
-# dashboard/routers/settings.py _validate_switched_on is the same rule.
-
-async def _validate_enabled_bots(guild: discord.Guild, values: list) -> str | None:
-    """Refuse ticking a bump bot while the bot is missing a permission in the
-    Bump Channel. Unticking, or saving the same bots, is never refused."""
-    already = set(await _get_enabled_bots(guild.id))
-    if not [v for v in values if str(v) not in already]:
-        return None
-    problems = await feature_permission_problems(SETUP_CONFIG.children["bump_channel"], guild)
-    return join_permission_problems(problems) or None
-
-
-async def _countdown_channel_problems(guild: discord.Guild) -> list[str]:
-    """What the bot is missing where the countdown is posted: the Timers Channel,
-    or the Bump Channel while none is set (embed_manager._resolve_timer_channel)."""
-    cm = await get_guild_config_manager()
-    config = await cm.get_config(guild.id)
-    key = "timers_channel" if config.timers_channel else "bump_channel"
-    return await feature_permission_problems(SETUP_CONFIG.children[key], guild)
-
+# What the bot needs in these channels, and whether the role can be pinged, is declared in
+# storage/settings/permissions.py. A pick it cannot use is refused; what a saved channel
+# lacks later is a note here and on the Bump Bots and Messages pages, and never a refusal
+# there. A post Discord refused is shown on the page it belongs to until it works again.
 
 SETUP_CONFIG = PanelNode(
     key="setup",
     label="Core Setup",
     kind="menu",
     category_group="main",
-    enforce_permissions=True,
+    permission_feature="core_setup",
+    permission_incident_features=("bump_reminders", "countdown"),
     description=(
         "A **Bump Channel** is required before reminders run. The **Bump Role** "
         "is optional."
@@ -382,29 +298,14 @@ SETUP_CONFIG = PanelNode(
             channel_types=[discord.ChannelType.text],
             min_values=1,
             max_values=1,
-            # The bot's full working set in this channel: it reads bump-bot posts
-            # (view), sends reminders (send - plain content only, no embed), and
-            # refetches messages for WeBump's delayed edit and the empty-payload
-            # fallback (read_message_history - handler.py on_message_edit/refetch).
-            # embed_links is here for the countdown TIMER embed, not the reminder:
-            # when timers_channel is unset (0) the embed falls back into this
-            # channel (embed_manager._resolve_timer_channel, sent in
-            # _delayed_update). Both refetch sites are try/except-wrapped, so a
-            # missing History perm would weaken detection SILENTLY - refuse it at
-            # save time instead.
-            required_channel_perms=[
-                "view_channel",
-                "send_messages",
-                "embed_links",
-                "read_message_history",
-            ],
+            permission_setting="bump_channel",
         ),
         # Deliberately NO requires_role_manage on bump_role: the bot only MENTIONS
         # this role in reminders - it never assigns or edits it - and the hierarchy
         # rule would wrongly reject above-bot roles an admin may want pinged. What
         # the pick does have to be is PINGABLE, which is what the value_validator
-        # guards instead (_bump_role_validator), with a warning after the save when
-        # Discord would not deliver the ping (_warn_unpingable_bump_role).
+        # guards instead (_bump_role_validator), with a warning on the page, and a
+        # Grant permissions button, while Discord would not deliver the ping.
         "bump_role": PanelNode(
             key="bump_role",
             label="Bump Role",
@@ -421,7 +322,7 @@ SETUP_CONFIG = PanelNode(
             set_values=_set_role,
             clear_values=_clear_role,
             value_validator=_bump_role_validator,
-            post_save_hook=_warn_unpingable_bump_role,
+            permission_setting="bump_role",
             create_entity=_create_bump_role,
             min_values=1,
             max_values=1,
@@ -444,17 +345,7 @@ SETUP_CONFIG = PanelNode(
             channel_types=[discord.ChannelType.text, discord.ChannelType.news],
             min_values=1,
             max_values=1,
-            # Countdown embed lifecycle: send the new embed (send + embed) and
-            # fetch-then-delete the previous one (read_message_history -
-            # embed_manager._delayed_update). Without History the old embed cannot
-            # be fetched, so stale countdowns pile up with only a warning log -
-            # refuse the channel at save time instead.
-            required_channel_perms=[
-                "view_channel",
-                "send_messages",
-                "embed_links",
-                "read_message_history",
-            ],
+            permission_setting="timers_channel",
         ),
     },
 )
@@ -547,6 +438,8 @@ BOTS_CONFIG = PanelNode(
     kind="menu",
     category_group="feature",
     description="Choose which bump bots to track and tune each one's reminder cooldown.",
+    permission_feature="core_setup",
+    permission_incident_features=("bump_reminders",),
     # Picker settings open on this page, under the settings list.
     inline_pickers=True,
     children={
@@ -561,7 +454,6 @@ BOTS_CONFIG = PanelNode(
             options=[(b, _bot_label(b)) for b in SUPPORTED_BOTS],
             get_values=_get_enabled_bots,
             set_values=_set_enabled_bots,
-            value_validator=_validate_enabled_bots,
             post_save_hook=lambda i, gid, vals: _reconcile_after_save(i, gid),
             min_values=0,
             max_values=len(SUPPORTED_BOTS),
@@ -593,6 +485,8 @@ MESSAGES_CONFIG = PanelNode(
     kind="menu",
     category_group="feature",
     description="Customize reminder text and the live timer embed.",
+    permission_feature="core_setup",
+    permission_incident_features=("countdown",),
     # Picker settings open on this page, under the settings list.
     inline_pickers=True,
     children={
@@ -627,9 +521,8 @@ MESSAGES_CONFIG = PanelNode(
             options=[("on", "On (Default)"), ("off", "Off")],
             get_values=_get_timers_message,
             set_values=_set_timers_message,
-            value_validator=switch_on_validator(
-                _get_timers_message, _countdown_channel_problems, on_value="on",
-            ),
+            permission_feature="countdown",
+            permission_setting="timers_message",
             min_values=1,
             max_values=1,
         ),
@@ -649,15 +542,20 @@ MESSAGES_CONFIG = PanelNode(
 # roles.admin_role_ids as string snowflakes; keep one storage convention.
 # Changing panel access requires Manage Server (the builder's default pre_check is
 # the engine manage_guild_pre_check), so a delegated admin cannot widen access.
-ACCESS_ROLES_CONFIG = panel_roles_pair(
+# The manifest checks the picks, so the builder's own validator is dropped.
+ACCESS_ROLES_CONFIG = dataclasses.replace(panel_roles_pair(
     admin_key="panel_access_roles",
     admin_description=(
         "Roles that may open `/admin panel` and the dashboard; Manage Server "
         "always has access."
     ),
     str_ids=True,
-)["panel_access_roles"]
-ACCESS_ROLES_CONFIG.category_group = "main"
+)["panel_access_roles"],
+    category_group="main",
+    permission_feature="panel_access",
+    permission_setting="roles.admin_role_ids",
+    value_validator=None,
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

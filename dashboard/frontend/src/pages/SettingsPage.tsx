@@ -8,6 +8,7 @@ import type {
   GuildSettings,
   Role,
   SettingsPatch,
+  SettingsSaveResult,
   User,
 } from "../api/types";
 import { formatError } from "../_engine/api/formatError";
@@ -25,6 +26,8 @@ import {
   TextareaField,
   ToggleField,
 } from "../_engine/components/settings/fields";
+import { PermissionIncidents } from "../_engine/components/permissions/PermissionIncidents";
+import { PermissionSaveNotices, usePermissionSave } from "../_engine/components/permissions/PermissionSave";
 import AdminNav, { useAdminHref } from "../components/AdminNav";
 import AppHeader from "../components/AppHeader";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -61,6 +64,26 @@ const SECTION_KEYS: Record<Slug, string[]> = {
   timers: ["timers_channel", "timers_message"],
   message: ["custom_message"],
   access: ["roles"],
+};
+
+/** The permission features (storage/settings/permissions.py) each section is judged by. */
+const SECTION_FEATURES: Record<Slug, readonly string[]> = {
+  bumps: ["core_setup"],
+  bots: ["core_setup"],
+  cooldowns: [],
+  timers: ["core_setup"],
+  message: ["core_setup"],
+  access: ["panel_access"],
+};
+
+/** What the bot posts for each section, so a refused post is shown there. */
+const SECTION_INCIDENTS: Record<Slug, readonly string[]> = {
+  bumps: ["bump_reminders", "countdown"],
+  bots: ["bump_reminders"],
+  cooldowns: [],
+  timers: ["countdown"],
+  message: ["bump_reminders"],
+  access: [],
 };
 
 interface RailItem {
@@ -294,12 +317,24 @@ export default function SettingsPage() {
   const [savingSlug, setSavingSlug] = useState<Slug | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  // What the last save had to say besides "saved" (shown with it, never instead).
-  const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [pendingSlug, setPendingSlug] = useState<Slug | null>(null);
 
   const slug = parseSlug(searchParams.get("s"));
+
+  // A save refused because the bot lacks a permission, with its Grant permissions button,
+  // and what the bot was refused while running.
+  const permission = usePermissionSave<Slug, SettingsPatch, SettingsSaveResult>({
+    guildId,
+    slug,
+    features: SECTION_FEATURES,
+    draft: settings ? sectionPatch(slug, settings) : null,
+    send: (patch) => api.saveSettings(guildId, patch),
+  });
+  const channelNames = useMemo(
+    () => Object.fromEntries(channels.map((ch) => [String(ch.id), ch.name])),
+    [channels],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -392,33 +427,38 @@ export default function SettingsPage() {
   // from the picker drops the whole draft, so it asks first.
   useUnsavedGuard(RAIL_ITEMS.some((i) => isDirty(i.slug)));
 
+  const applySaved = (target: Slug, result: SettingsSaveResult) => {
+    // `permission_warnings` is not a setting: kept out of the saved baseline and the draft.
+    const updated: SettingsSaveResult = { ...result };
+    delete updated.permission_warnings;
+    // The reply is the canonical whole config, so it becomes the new saved
+    // baseline. Only this section's keys are merged into the draft, which is
+    // what keeps unsaved edits elsewhere on the page intact.
+    setLastSaved(updated);
+    setSettings((prev) => {
+      if (!prev) return updated;
+      const merged = { ...prev };
+      for (const key of SECTION_KEYS[target]) {
+        merged[key] = updated[key];
+      }
+      return merged;
+    });
+    setSaved(RAIL_ITEMS.find((i) => i.slug === target)?.title ?? "Settings");
+    permission.afterSave(target, result);
+  };
+
   async function save(target: Slug) {
     if (!settings) return;
     setSavingSlug(target);
     setError(null);
     setSaved(null);
+    permission.clearProblem();
+    const patch = sectionPatch(target, settings);
     try {
-      // `warnings` is not a setting: kept out of the saved baseline and the draft.
-      const { warnings = [], ...updated } = await api.saveSettings(
-        guildId,
-        sectionPatch(target, settings),
-      );
-      // The reply is the canonical whole config, so it becomes the new saved
-      // baseline. Only this section's keys are merged into the draft, which is
-      // what keeps unsaved edits elsewhere on the page intact.
-      setLastSaved(updated);
-      setSettings((prev) => {
-        if (!prev) return updated;
-        const merged = { ...prev };
-        for (const key of SECTION_KEYS[target]) {
-          merged[key] = updated[key];
-        }
-        return merged;
-      });
-      setSaveWarnings(warnings);
-      setSaved(RAIL_ITEMS.find((i) => i.slug === target)?.title ?? "Settings");
+      applySaved(target, await api.saveSettings(guildId, patch));
     } catch (e) {
-      setError(formatError(e));
+      // A missing bot permission is shown under the form, with its Grant button.
+      if (!permission.refuse(e, { slug: target, patch })) setError(formatError(e));
     } finally {
       setSavingSlug(null);
     }
@@ -486,14 +526,8 @@ export default function SettingsPage() {
           </div>
         )}
         {saved && (
-          // A save can go through and still have something to say (a bump role
-          // Discord will not ping yet): shown with the confirmation, never instead.
-          <div
-            className={`alert ${saveWarnings.length ? "warning" : "success"}`}
-            role="status"
-            style={{ marginTop: 16 }}
-          >
-            {saved} saved.{saveWarnings.length ? ` ${saveWarnings.join(" ")}` : ""}
+          <div className="alert success" role="status" style={{ marginTop: 16 }}>
+            {saved} saved.
           </div>
         )}
 
@@ -571,6 +605,14 @@ export default function SettingsPage() {
                   <h1>{active.title}</h1>
                   <p>{active.blurb}</p>
                 </div>
+
+                <PermissionIncidents
+                  guildId={guildId}
+                  incidents={permission.incidents}
+                  onIncidents={permission.setIncidents}
+                  features={SECTION_INCIDENTS[slug]}
+                  channelNames={channelNames}
+                />
 
                 {slug === "bumps" && (
                   <Fieldset>
@@ -707,6 +749,12 @@ export default function SettingsPage() {
                     />
                   </Fieldset>
                 )}
+
+                <PermissionSaveNotices
+                  save={permission}
+                  onSaved={(refused, result) => applySaved(refused.slug, result)}
+                  channelNames={channelNames}
+                />
 
                 <div className="savebar">
                   <button

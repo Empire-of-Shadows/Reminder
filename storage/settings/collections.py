@@ -87,6 +87,17 @@ COLLECTIONS: dict[str, CollectionConfig] = {
             IndexModel([("present", 1)], name="guild_directory_present_idx"),
         ],
     ),
+    # Runtime permission failures (2026-12-29): one open record per server and feature, a
+    # reminder or countdown Discord refused (the engine ``PermissionIncidents``; the bot's
+    # one instance is ``storage/settings/incidents.py``). Shown on the admin panel and the
+    # dashboard. A STRING ``guild_id``; names a permission and a channel, never a member. No
+    # TTL: a record lives until the post works again or the setting changes. New, no migration.
+    "permission_incidents": CollectionConfig(
+        name="PermissionIncidents",
+        database=REMINDER_DB,
+        connection="primary",
+        indexes=[IndexModel([("guild_id", 1)], name="incident_guild_id_idx")],
+    ),
     # What Features/profile_art.py last applied as the bot's own avatar and banner
     # (2026-12-17): one document per Discord application, so a restart does not upload the
     # same pictures again. Holds no server and no member data. New, no migration.

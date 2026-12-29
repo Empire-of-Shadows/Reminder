@@ -12,6 +12,7 @@ import type {
 import { formatError } from "../_engine/api/formatError";
 import { formatCount } from "../_engine/format";
 import { DashHero } from "../_engine/components/DashHero";
+import { PermissionIncidents, usePermissionIncidents } from "../_engine/components/permissions/PermissionIncidents";
 import SignalStrip, { type Signal } from "../_engine/components/overview/SignalStrip";
 import { Tile } from "../_engine/components/overview/Tile";
 import { useRefetchOnReturn } from "../_engine/hooks/useRefetchOnReturn";
@@ -116,6 +117,8 @@ export default function OverviewPage() {
 
   const botPresent = guild !== null && guild.bot_in_guild && !guild.setup_required;
   const isAdmin = botPresent && guild?.panel_role === "admin";
+  // Reminders and countdowns Discord refused here, each with its Grant permissions button.
+  const [incidents, setIncidents] = usePermissionIncidents(guildId ?? "", isAdmin);
 
   // Fetch this server's panes once the server list has told us what it is.
   useEffect(() => {
@@ -305,6 +308,11 @@ export default function OverviewPage() {
             <h2 className="section-title" style={{ margin: "28px 0 12px" }}>
               Server overview
             </h2>
+            <PermissionIncidents
+              guildId={guildId ?? ""}
+              incidents={incidents}
+              onIncidents={setIncidents}
+            />
             {overview ? (
               <AdminOverview overview={overview} />
             ) : (

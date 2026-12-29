@@ -7,6 +7,7 @@ import type {
   BumpBot,
   SettingsResponse,
   SettingsPatch,
+  SettingsSaveResult,
   GuildSettings,
   GuildBumpStats,
   GuildOverview,
@@ -49,9 +50,7 @@ export const api = {
   settings: (guildId: string) =>
     apiFetch<SettingsResponse>(`/api/guilds/${guildId}/settings`),
   saveSettings: (guildId: string, patch: SettingsPatch) =>
-    // The saved config plus `warnings`: things to know about a save that went
-    // through (a bump role Discord will not ping yet). Never refusals.
-    apiFetch<GuildSettings & { warnings?: string[] }>(`/api/guilds/${guildId}/settings`, {
+    apiFetch<SettingsSaveResult>(`/api/guilds/${guildId}/settings`, {
       method: "PUT",
       body: JSON.stringify(patch),
     }),

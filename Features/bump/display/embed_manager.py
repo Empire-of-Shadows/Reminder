@@ -5,6 +5,7 @@ from discord.ext import commands
 
 from Features.core.guild_scope import cached_guild_channel, resolve_guild_channel
 from storage.log import get_logger
+from storage.permissions.guard import guarded
 from storage.sub_systems.bump_config import BOT_DISPLAY_NAMES
 from utils.assets import COUNTDOWN_ART, DETECTED_ART, keep_art_on_edit, send_with_art
 
@@ -269,12 +270,24 @@ class TimerEmbedManager(commands.Cog):
             # a detected bump it carries the detected crest, otherwise the hourglass.
             try:
                 art = DETECTED_ART if after_bump else COUNTDOWN_ART
-                message = await send_with_art(channel, art, embed=embed)
+                # A refusal is recorded and shown on the panel and the dashboard until a
+                # countdown works again (storage/settings/permissions.py COUNTDOWN).
+                sent = await guarded(
+                    channel.guild, "countdown",
+                    lambda: send_with_art(channel, art, embed=embed), channel=channel,
+                    channel_setting="timers_channel" if config.timers_channel else "bump_channel",
+                    where="countdown",
+                )
+                if not sent.ok:
+                    logger.warning(
+                        f"[{guild_id}] Countdown not posted in {channel_id}, missing: "
+                        f"{', '.join(sent.missing) or 'unknown'}"
+                    )
+                    return
+                message = sent.result
                 # Save using config manager
                 await self.bot.guild_config_manager.set_value(guild_id, f"timer_message_{channel_id}", message.id)
                 logger.info(f"[{guild_id}] Sent new timer embed message {message.id}")
-            except discord.Forbidden:
-                logger.error(f"[{guild_id}] Missing permissions to send embed in channel {channel_id}")
             except discord.HTTPException as e:
                 logger.error(f"[{guild_id}] Failed to send embed message: {e}")
 

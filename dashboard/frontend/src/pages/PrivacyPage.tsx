@@ -190,7 +190,8 @@ export default function PrivacyPage() {
               each was last bumped, the bump channel, the role to ping, the timers channel, an
               optional custom reminder wording, and which roles may change all of that. It also
               keeps the server's name, icon and member count, and how often each command and
-              button is used there per day. None of that names you.
+              button is used there per day, and a note of any reminder or countdown it was not
+              allowed to post, until one works again. None of that names you.
             </p>
             <p className="ov-muted">
               The bot reads what other bots post so it can recognise a listing service's success

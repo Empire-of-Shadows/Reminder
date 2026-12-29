@@ -56,6 +56,29 @@ ROLE_ACCESS_PATH = "Panel Access Roles"
 # OVERVIEW_FOOTER / SETUP_GUIDE_TEXT are re-exported from panel_branding above.
 
 
+# ── Permission manifest (2026-12-29) ──────────────────────────────────────────────
+
+# A Grant permissions button on the refusals the engine still makes without the manifest
+# (the Create buttons). Manifest refusals and notes always carry it.
+PERMISSION_GRANT_LINKS: bool = True
+
+
+async def PERMISSION_VALUES(guild_id: int, paths) -> dict:
+    """The stored settings at ``paths`` (storage/settings/permissions.py names them), with
+    the defaults filled in. Read strictly: a failed read raises, which the engine turns into
+    its failure notice, never into "nothing is set"."""
+    cm = await get_guild_config_manager()
+    config = await cm.get_config(int(guild_id), strict=True)
+    return {path: _dig(config, path) for path in paths}
+
+
+def PERMISSION_INCIDENTS():
+    """The process-wide ``PermissionIncidents`` the runtime guard records into."""
+    from storage.settings.incidents import get_incidents
+
+    return get_incidents()
+
+
 # ── Helpers ──────────────────────────────────────────────────────────────────────
 
 def _dig(config: Any, path: str, default: Any = None) -> Any:

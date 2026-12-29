@@ -20,8 +20,10 @@ from dashboard._engine.auth.session import (
 from dashboard._engine.hidden_routes import is_api_path, unknown_address
 from dashboard.config import CORS_ORIGINS, IS_PRODUCTION
 from dashboard.holiday_brand import SEASONAL_CACHE_CONTROL, is_seasonal_path, seasonal_file
+from dashboard._engine.permissions import make_permission_router
 from dashboard._engine.rate_limit import rate_limit_middleware
 from dashboard._engine.auth.oauth import router as auth_router
+from dashboard.auth.panel_role import require_panel_access
 from dashboard.routers.audit_log import router as audit_log_router
 from dashboard.routers.dashboard import router as dashboard_router
 from dashboard.routers.member import router as member_router
@@ -31,6 +33,7 @@ from dashboard.routers.staff import router as staff_router
 from dashboard.routers.user_data import router as user_data_router
 from status_push import start_status_push, stop_status_push
 from storage.log import get_logger
+from storage.settings.permissions import MANIFEST
 
 # Configure the sinks before anything logs. Without this the process keeps
 # loguru's default DEBUG handler and prints every library's debug output; with
@@ -127,6 +130,17 @@ app.include_router(settings_router, prefix="/api")
 app.include_router(audit_log_router, prefix="/api")
 app.include_router(user_data_router, prefix="/api")
 app.include_router(staff_router, prefix="/api")
+# GET /guilds/{id}/permission-incidents: the reminders and countdowns Discord refused in one
+# server, for its admins, each with its Grant permissions link (2026-12-29).
+app.include_router(
+    make_permission_router(
+        guild_admin=require_panel_access,
+        incidents_collection=db.permission_incidents,
+        manifest_getter=lambda: MANIFEST,
+        record_grant_urls=True,
+    ),
+    prefix="/api",
+)
 
 
 # Each database gets this long to answer. Both pings run at once, so /health stays inside
