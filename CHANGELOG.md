@@ -16,7 +16,8 @@ For the technical, commit-level history, see git.
   channel you chose earlier, the page tells you what is missing instead of refusing. Picking a
   channel the bot cannot use is still refused.
 - **The bump role warning stays on the page** until the role can really be pinged, instead of
-  showing once after you save.
+  showing once after you save. It now recommends allowing the ping for the bot in that one channel,
+  rather than letting everyone mention the role.
 - **The dashboard lists every problem of a save at once,** not one at a time.
 
 ## [Unreleased] - 2026-12-28 (Discadia)

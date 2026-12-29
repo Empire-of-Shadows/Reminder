@@ -236,15 +236,19 @@ def dangerous_role_text(role_name: str, labels: Sequence[str]) -> str:
 
 
 def ping_warning_text(role_name: str, channel_id: Any = None) -> str:
-    """The warning for a role the bot pings but whose ping Discord would drop: it offers
-    both fixes, granting Mention Everyone or making the role mentionable."""
+    """The warning for a role the bot pings but whose ping Discord would drop. It leads with
+    the channel override for the bot, which opens the least, and names making the role
+    mentionable second, with what that costs (owner, 2026-12-29)."""
+    place = f"<#{channel_id}>" if channel_id is not None else "the channel it posts in"
     where = f" in <#{channel_id}>" if channel_id is not None else ""
     label = display("mention_everyone", "channel" if channel_id is not None else "server")
     return (
         f"**@{escape_markdown(role_name)}** will not be pinged: it is not mentionable, and the bot "
         f"is missing the **{label}** permission{where}.\n\n"
-        f"Grant the bot {label}, or make the role mentionable in "
-        f"Server Settings > Roles (switch on **Allow anyone to @mention this role**)."
+        f"Best fix: in the settings of {place}, open Permissions, add the bot's role and allow "
+        f"**{label}**. That applies to the bot, in that channel only.\n\n"
+        f"You can also switch on **Allow anyone to @mention this role** in "
+        f"Server Settings > Roles, but then every member can ping it."
     )
 
 
