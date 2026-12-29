@@ -112,8 +112,8 @@ else to export.
 | Attach Files (optional) | The artwork on reminders, the countdown, the setup notices and `/help` pages. Without it everything is still posted, just without the pictures. |
 
 Pinging the bump role needs no extra permission when the role is mentionable. Any other role is
-saved with a warning and is pinged only if the bot also has Mention Everyone; the panel and the
-dashboard offer a Grant permissions button for it. The optional "create the role for me" button needs Manage Roles, which is not in the
+saved with a warning and is pinged only if the bot also has Mention Everyone, best allowed for the
+bot in the bump channel only. The optional "create the role for me" button needs Manage Roles, which is not in the
 invite; grant it if you want to use that button.
 
 **Intents:** Guilds, Guild Messages and Message Content. Message Content is needed to read the

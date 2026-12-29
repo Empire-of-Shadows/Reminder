@@ -304,8 +304,8 @@ SETUP_CONFIG = PanelNode(
         # this role in reminders - it never assigns or edits it - and the hierarchy
         # rule would wrongly reject above-bot roles an admin may want pinged. What
         # the pick does have to be is PINGABLE, which is what the value_validator
-        # guards instead (_bump_role_validator), with a warning on the page, and a
-        # Grant permissions button, while Discord would not deliver the ping.
+        # guards instead (_bump_role_validator), with a warning on the page
+        # while Discord would not deliver the ping.
         "bump_role": PanelNode(
             key="bump_role",
             label="Bump Role",

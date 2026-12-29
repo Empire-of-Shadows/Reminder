@@ -726,10 +726,11 @@ def _ping_rules(feature: Feature, setting: Optional[str], role_id: str,
         where = lacking[0]
     elif server is None or has(server, "mention_everyone"):
         return
-    grant = ("mention_everyone",) if server is not None and not has(server, "mention_everyone") else ()
+    # No grant, so no Grant permissions button: Discord's link can only give Mention Everyone
+    # server-wide, and the text recommends one channel's override (owner, 2026-12-29).
     warnings.append(Problem(
         ping_warning_text(role.name, where), ("mention_everyone",),
-        "server" if grant else "channel", bool(grant), feature.key, setting, grant,
+        "channel", False, feature.key, setting, (),
     ))
 
 
