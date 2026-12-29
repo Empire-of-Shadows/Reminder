@@ -23,6 +23,7 @@ import type {
   UsageWindowDays,
 } from "./types";
 import { apiFetch, apiUrl, discordLoginUrl } from "../_engine/api/http";
+import type { CreateAbilities } from "../_engine/components/settings/create";
 
 // Re-export the shared transport surface so pages keep importing from "./api/client".
 export {
@@ -46,6 +47,19 @@ export const api = {
     apiFetch<Channel[]>(`/api/guilds/${guildId}/channels`),
   getRoles: (guildId: string) =>
     apiFetch<Role[]>(`/api/guilds/${guildId}/roles`),
+  getCreateAbilities: (guildId: string) =>
+    apiFetch<CreateAbilities>(`/api/guilds/${guildId}/create-abilities`),
+  /** `mentionable` is for a role the bot is going to ping. */
+  createRole: (guildId: string, name: string, mentionable: boolean) =>
+    apiFetch<Role>(`/api/guilds/${guildId}/roles`, {
+      method: "POST",
+      body: JSON.stringify({ name, mentionable }),
+    }),
+  createChannel: (guildId: string, name: string, kind: string, parentId: string | null) =>
+    apiFetch<Channel>(`/api/guilds/${guildId}/channels`, {
+      method: "POST",
+      body: JSON.stringify({ name, kind, parent_id: parentId }),
+    }),
 
   settings: (guildId: string) =>
     apiFetch<SettingsResponse>(`/api/guilds/${guildId}/settings`),

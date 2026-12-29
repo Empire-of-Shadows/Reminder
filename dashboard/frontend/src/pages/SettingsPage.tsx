@@ -15,6 +15,11 @@ import { formatError } from "../_engine/api/formatError";
 import { DashHero } from "../_engine/components/DashHero";
 import { useGuilds, useUnsavedGuard } from "../_engine/components/overview/GuildContext";
 import {
+  EntityCreatorProvider,
+  type CreateAbilities,
+  type EntityCreator,
+} from "../_engine/components/settings/create";
+import {
   ChannelField,
   Fieldset,
   FRow,
@@ -309,6 +314,8 @@ export default function SettingsPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [channelsFailed, setChannelsFailed] = useState(false);
   const [rolesFailed, setRolesFailed] = useState(false);
+  const [abilities, setAbilities] = useState<CreateAbilities | null>(null);
+  const [abilitiesFailed, setAbilitiesFailed] = useState(false);
   const [bots, setBots] = useState<BumpBot[]>([]);
   const [lastSaved, setLastSaved] = useState<GuildSettings | null>(null);
   const [settings, setSettings] = useState<GuildSettings | null>(null);
@@ -392,6 +399,14 @@ export default function SettingsPage() {
         setRolesFailed(true);
       });
 
+    // What the Create buttons may offer; they say why when the bot may not.
+    setAbilities(null);
+    setAbilitiesFailed(false);
+    api
+      .getCreateAbilities(guildId)
+      .then((a) => { if (alive) setAbilities(a); })
+      .catch(() => { if (alive) setAbilitiesFailed(true); });
+
     api.bumpBots().then((b) => { if (alive) setBots(b); }).catch(() => {});
 
     // Optional. The context column drops the rows it cannot fill.
@@ -468,6 +483,30 @@ export default function SettingsPage() {
 
   const active = RAIL_ITEMS.find((i) => i.slug === slug) ?? RAIL_ITEMS[0];
   const activeDirty = isDirty(active.slug);
+
+  // A created role or channel joins the picker lists straight away and the field selects
+  // it; nothing is saved until the section is. The abilities are re-read because the
+  // server's counts changed.
+  const refreshAbilities = () => {
+    api.getCreateAbilities(guildId).then(setAbilities).catch(() => {});
+  };
+  const creatorFor = (mentionable: boolean): EntityCreator => ({
+    botName: "Imperial Reminder",
+    abilities,
+    abilitiesFailed,
+    createRole: async (name) => {
+      const role = await api.createRole(guildId, name, mentionable);
+      setRoles((prev) => (prev.some((r) => r.id === role.id) ? prev : [...prev, role]));
+      refreshAbilities();
+      return role;
+    },
+    createChannel: async (name, kind, parentId) => {
+      const channel = await api.createChannel(guildId, name, kind, parentId);
+      setChannels((prev) => (prev.some((c) => c.id === channel.id) ? prev : [...prev, channel]));
+      refreshAbilities();
+      return channel;
+    },
+  });
 
   const goTo = (next: Slug) => {
     setSearchParams(
@@ -600,6 +639,7 @@ export default function SettingsPage() {
             </div>
 
             <PickerStatusProvider value={{ channelsFailed, rolesFailed }}>
+              <EntityCreatorProvider value={creatorFor(false)}>
               <div className="set-main">
                 <div className="set-head">
                   <h1>{active.title}</h1>
@@ -625,13 +665,16 @@ export default function SettingsPage() {
                         onChange={(v) => update("bump_channel", v ?? "")}
                         description="Where you run the bump commands. The bot watches only this channel."
                       />
-                      <RoleField
-                        label="Bump Role"
-                        value={settings.bump_role || null}
-                        roles={roles}
-                        onChange={(v) => update("bump_role", v ?? "")}
-                        description="Optional. The only role the reminder is ever allowed to mention. Choose Not set to post reminders without a ping."
-                      />
+                      {/* A role made here is one the bot can ping, as the panel makes it. */}
+                      <EntityCreatorProvider value={creatorFor(true)}>
+                        <RoleField
+                          label="Bump Role"
+                          value={settings.bump_role || null}
+                          roles={roles}
+                          onChange={(v) => update("bump_role", v ?? "")}
+                          description="Optional. The only role the reminder is ever allowed to mention. Choose Not set to post reminders without a ping."
+                        />
+                      </EntityCreatorProvider>
                     </FRow>
                   </Fieldset>
                 )}
@@ -772,6 +815,7 @@ export default function SettingsPage() {
                   </span>
                 </div>
               </div>
+              </EntityCreatorProvider>
             </PickerStatusProvider>
 
             <aside className="set-ctx" aria-label="Current state">

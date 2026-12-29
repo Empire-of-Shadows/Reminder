@@ -116,8 +116,9 @@ else to export.
 
 Pinging the bump role needs no extra permission when the role is mentionable. Any other role is
 saved with a warning and is pinged only if the bot also has Mention Everyone, best allowed for the
-bot in the bump channel only. The optional "create the role for me" button needs Manage Roles, which is not in the
-invite; grant it if you want to use that button.
+bot in the bump channel only. The optional Create buttons, in the admin panel and on the
+dashboard, need Manage Roles (roles) or Manage Channels (channels). Neither is in the invite; grant
+them if you want to use those buttons.
 
 **Intents:** Guilds, Guild Messages and Message Content. Message Content is needed to read the
 listing bots' success messages; only the bump channel you choose is examined.

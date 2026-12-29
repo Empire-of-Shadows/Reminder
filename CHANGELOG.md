@@ -3,6 +3,15 @@
 All notable, community-facing changes to ImperialReminder are recorded here in plain language.
 For the technical, commit-level history, see git.
 
+## [Unreleased] - 2026-12-29 (create buttons)
+
+### Added
+- **Create a role or a channel from the dashboard.** The Bump Channel, Bump Role, Timers Channel and
+  Panel Access Roles settings now have a Create button, like the admin panel. The new role or
+  channel is picked for you; save the section to use it. If the bot is missing Manage Roles or
+  Manage Channels, the button is greyed out and says so. A role created for the Bump Role can be
+  pinged straight away.
+
 ## [Unreleased] - 2026-12-29 (delete server data)
 
 ### Added

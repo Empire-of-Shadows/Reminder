@@ -26,6 +26,7 @@ from dashboard._engine.auth.oauth import router as auth_router
 from dashboard.auth.panel_role import require_panel_access
 from dashboard.routers.audit_log import router as audit_log_router
 from dashboard.routers.dashboard import router as dashboard_router
+from dashboard.routers.discord_objects import router as discord_objects_router
 from dashboard.routers.member import router as member_router
 from dashboard.routers.overview import router as overview_router
 from dashboard.routers.settings import router as settings_router
@@ -128,6 +129,7 @@ app.include_router(member_router, prefix="/api")
 app.include_router(overview_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
 app.include_router(audit_log_router, prefix="/api")
+app.include_router(discord_objects_router, prefix="/api")
 app.include_router(user_data_router, prefix="/api")
 app.include_router(staff_router, prefix="/api")
 # GET /guilds/{id}/permission-incidents: the reminders and countdowns Discord refused in one
